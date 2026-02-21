@@ -11,7 +11,7 @@
     "build": "tsc",
     "start": "node dist/cli.js start",
     "dev": "tsx src/cli.ts",
-    "web": "npx serve public -l 3000",
+    "web": "npx serve . -l 3000",
     "portal": "tsx src/cli.ts portal",
     "status": "tsx src/cli.ts status",
     "reset": "tsx src/cli.ts reset"

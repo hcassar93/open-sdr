@@ -8,11 +8,14 @@ An agentic Sales Development Representative that helps you build and run ongoing
 
 The CLI exposes tools that an agent can call to build and manage your outbound operation. You can use any agentic coding tool:
 
-- **GitHub Copilot** (VS Code, CLI)
-- **Claude Code** (Anthropic CLI)
-- **Codex CLI** (OpenAI)
-- **Gemini CLI** (Google)
-- **OpenCode**, **Aider**, **Cursor**, etc.
+- **GitHub Copilot CLI** 
+- **Claude Code CLI** 
+- **Codex CLI** 
+- **Gemini CLI** 
+- **OpenCode CLI**
+- **Aider CLI**
+- **Cursor CLI**
+- **OpenClaw CLI** (Particularly good)
 
 The agent reads `AGENT.md` for instructions, discovers available tools via the skill registry, and uses the CLI to persist data. You have a conversation, the agent does the work.
 

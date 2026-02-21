@@ -49,4 +49,15 @@ export class CSVManager {
     if (updated) this.write(filePath, data);
     return updated;
   }
+
+  static delete(filePath: string, keyCol: string, keyValue: string): boolean {
+    const data = this.read(filePath);
+    const initialLength = data.length;
+    const filtered = data.filter(row => row[keyCol] !== keyValue);
+    if (filtered.length < initialLength) {
+      this.write(filePath, filtered);
+      return true;
+    }
+    return false;
+  }
 }

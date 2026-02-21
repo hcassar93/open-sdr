@@ -347,21 +347,21 @@ program.command('mock')
       name: 'Sydney Metro',
       definition: 'Accounting firms in Greater Sydney area',
       priority: 1,
-      estimatedTargets: 800
+      estimatedBusinesses: 800
     });
     
     SDRSkillSet.addRegion({
       name: 'Melbourne Metro',
       definition: 'Accounting firms in Greater Melbourne area',
       priority: 2,
-      estimatedTargets: 600
+      estimatedBusinesses: 600
     });
     
     await sleep(500);
-    spinner.text = 'Adding sample targets...';
+    spinner.text = 'Adding sample businesses...';
     
-    // Add targets
-    const t1 = SDRSkillSet.addTarget(r1, {
+    // Add businesses
+    const b1 = SDRSkillSet.addBusiness(r1, {
       name: 'Smith & Associates',
       domain: 'smithassociates.com.au',
       description: 'Boutique accounting firm, 35 staff, specializes in small business',
@@ -369,7 +369,7 @@ program.command('mock')
       signals: 'Posted about needing better client communication tools'
     });
     
-    const t2 = SDRSkillSet.addTarget(r1, {
+    const b2 = SDRSkillSet.addBusiness(r1, {
       name: 'Pacific Accounting Group',
       domain: 'pacificaccounting.com.au',
       description: 'Multi-office firm, 45 employees across Sydney CBD and Parramatta',
@@ -380,8 +380,9 @@ program.command('mock')
     await sleep(500);
     spinner.text = 'Researching contacts...';
     
-    // Add contacts for target 1
-    SDRSkillSet.addContact(r1, t1, {
+    // Add contacts for business 1
+    SDRSkillSet.addContact(r1, {
+      businessId: b1,
       name: 'Sarah Chen',
       role: 'Managing Partner',
       linkedin: 'linkedin.com/in/sarahchen-cpa',
@@ -389,7 +390,8 @@ program.command('mock')
       researchNotes: 'Active on LinkedIn, posts about practice efficiency. Recently shared article about client experience. 15 years at firm, became partner 2019.'
     });
     
-    SDRSkillSet.addContact(r1, t1, {
+    SDRSkillSet.addContact(r1, {
+      businessId: b1,
       name: 'Mike Thompson',
       role: 'Operations Manager',
       linkedin: 'linkedin.com/in/mikethompson-ops',
@@ -397,8 +399,9 @@ program.command('mock')
       researchNotes: 'Background in IT before accounting ops. Likely frustrated with current systems. Connected to 3 of our existing clients.'
     });
     
-    // Add contacts for target 2
-    SDRSkillSet.addContact(r1, t2, {
+    // Add contacts for business 2
+    SDRSkillSet.addContact(r1, {
+      businessId: b2,
       name: 'Jennifer Walsh',
       role: 'CEO',
       linkedin: 'linkedin.com/in/jenniferwalsh',
@@ -406,7 +409,8 @@ program.command('mock')
       researchNotes: 'Growth-focused, expanded to second office in 2024. Previously at Big 4, may have higher expectations for systems.'
     });
     
-    SDRSkillSet.addContact(r1, t2, {
+    SDRSkillSet.addContact(r1, {
+      businessId: b2,
       name: 'David Park',
       role: 'Head of Operations',
       linkedin: 'linkedin.com/in/davidpark-ops',
@@ -421,7 +425,7 @@ program.command('mock')
    • Product: "Custom Software for Accounting"
    • 2 Personas: Managing Partner, Operations Director
    • 2 Regions: Sydney Metro, Melbourne Metro
-   • 2 Target Companies
+   • 2 Businesses
    • 4 Contacts (with research notes)
 
 Run ${chalk.cyan('npm run dev -- portal')} to see it in the browser.

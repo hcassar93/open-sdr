@@ -29,10 +29,10 @@ export interface Region {
   name: string;
   definition?: string;
   priority?: number;
-  estimatedTargets?: number;
+  estimatedBusinesses?: number;
 }
 
-export interface Target {
+export interface Business {
   name: string;
   domain: string;
   description: string;
@@ -41,6 +41,7 @@ export interface Target {
 }
 
 export interface Contact {
+  businessId: string;
   name: string;
   role: string;
   linkedin?: string;
@@ -49,19 +50,27 @@ export interface Contact {
   researchNotes?: string;
 }
 
+export interface Status {
+  name: string;
+  description?: string;
+  color: string;
+  order?: number;
+}
+
 // ============================================================================
 // SDR SKILL SET
 // 
-// New data model:
+// Data model:
 // - product.csv: What you're selling
 // - personas.csv: Who you're targeting (buyer personas)
 // - regions.csv: Market segments (kept small for git limits)
-// - regions/{region_id}/targets.csv: Companies in that region
-// - regions/{region_id}/targets/{target_id}/contacts.csv: People at that company
+// - business_statuses.csv: Workflow stages for businesses
+// - contact_statuses.csv: Workflow stages for contacts
+// - regions/{region_id}/businesses.csv: Companies in that region
+// - regions/{region_id}/contacts.csv: People at companies in that region
 //
 // IMPORTANT: Git has file size limits (~50-100MB). Regions should be small
-// enough that targets.csv won't exceed this. The agent should help users
-// break down regions appropriately.
+// enough that businesses.csv won't exceed this.
 // ============================================================================
 
 export class SDRSkillSet {
@@ -160,8 +169,8 @@ export class SDRSkillSet {
   /**
    * Add a region/market segment.
    * 
-   * IMPORTANT: Keep regions small enough that targets won't exceed git limits.
-   * If you expect >10,000 targets in a region, consider breaking it down further.
+   * IMPORTANT: Keep regions small enough that businesses won't exceed git limits.
+   * If you expect >10,000 businesses in a region, consider breaking it down further.
    */
   static addRegion(region: Region): string {
     const file = path.join(DATA_DIR, 'regions.csv');
@@ -170,17 +179,17 @@ export class SDRSkillSet {
     // Create region directory structure
     const regionDir = path.join(DATA_DIR, 'regions', id);
     fs.mkdirSync(regionDir, { recursive: true });
-    fs.mkdirSync(path.join(regionDir, 'targets'), { recursive: true });
     
-    // Initialize empty targets file
-    CSVManager.write(path.join(regionDir, 'targets.csv'), []);
+    // Initialize empty businesses and contacts files
+    CSVManager.write(path.join(regionDir, 'businesses.csv'), []);
+    CSVManager.write(path.join(regionDir, 'contacts.csv'), []);
     
     const record = {
       id,
       name: region.name,
       definition: region.definition || '',
       priority: region.priority ?? 1,
-      estimated_targets: region.estimatedTargets ?? 0,
+      estimated_businesses: region.estimatedBusinesses ?? 0,
       status: 'active',
       created_at: new Date().toISOString()
     };
@@ -204,84 +213,89 @@ export class SDRSkillSet {
   static updateRegion(regionId: string, updates: Partial<Region & { status: string }>): boolean {
     const file = path.join(DATA_DIR, 'regions.csv');
     const updateData: any = { ...updates };
-    if (updates.estimatedTargets !== undefined) {
-      updateData.estimated_targets = updates.estimatedTargets;
-      delete updateData.estimatedTargets;
+    if (updates.estimatedBusinesses !== undefined) {
+      updateData.estimated_businesses = updates.estimatedBusinesses;
+      delete updateData.estimatedBusinesses;
     }
     return CSVManager.update(file, 'id', regionId, updateData);
   }
 
   // --------------------------------------------------------------------------
-  // TARGETS (Companies in a region)
+  // BUSINESSES (Companies in a region)
   // --------------------------------------------------------------------------
 
   /**
-   * Add a target company to a region.
+   * Add a business (target company) to a region.
    */
-  static addTarget(regionId: string, target: Target): string {
-    const targetsFile = path.join(DATA_DIR, 'regions', regionId, 'targets.csv');
-    const id = 'target_' + Date.now().toString() + '_' + Math.random().toString(36).substr(2, 4);
-    
-    // Create target directory for contacts
-    const targetDir = path.join(DATA_DIR, 'regions', regionId, 'targets', id);
-    fs.mkdirSync(targetDir, { recursive: true });
-    
-    // Initialize empty contacts file for this target
-    CSVManager.write(path.join(targetDir, 'contacts.csv'), []);
+  static addBusiness(regionId: string, business: Business): string {
+    const businessesFile = path.join(DATA_DIR, 'regions', regionId, 'businesses.csv');
+    const id = 'biz_' + Date.now().toString() + '_' + Math.random().toString(36).substr(2, 4);
     
     const record = {
       id,
       region_id: regionId,
-      name: target.name,
-      domain: target.domain,
-      description: target.description,
-      persona_fit: target.personaFit || '',
-      signals: target.signals || '',
-      status: 'identified',
+      name: business.name,
+      domain: business.domain,
+      description: business.description,
+      persona_fit: business.personaFit || '',
+      signals: business.signals || '',
+      status: 'new',
       created_at: new Date().toISOString()
     };
     
-    CSVManager.append(targetsFile, record);
-    console.log(`✅ Target added: ${target.name} (${target.domain})`);
+    CSVManager.append(businessesFile, record);
+    console.log(`✅ Business added: ${business.name} (${business.domain})`);
     return id;
   }
 
   /**
-   * Get all targets in a region
+   * Get all businesses in a region
    */
-  static getTargets(regionId: string): any[] {
-    const file = path.join(DATA_DIR, 'regions', regionId, 'targets.csv');
+  static getBusinesses(regionId: string): any[] {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'businesses.csv');
     return CSVManager.read(file);
   }
 
   /**
-   * Update a target
+   * Update a business
    */
-  static updateTarget(regionId: string, targetId: string, updates: Partial<Target & { status: string }>): boolean {
-    const file = path.join(DATA_DIR, 'regions', regionId, 'targets.csv');
+  static updateBusiness(regionId: string, businessId: string, updates: Partial<Business & { status: string }>): boolean {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'businesses.csv');
     const updateData: any = { ...updates };
     if (updates.personaFit !== undefined) {
       updateData.persona_fit = updates.personaFit;
       delete updateData.personaFit;
     }
-    return CSVManager.update(file, 'id', targetId, updateData);
+    return CSVManager.update(file, 'id', businessId, updateData);
+  }
+
+  /**
+   * Get a single business by ID
+   */
+  static getBusiness(regionId: string, businessId: string): any | null {
+    const businesses = this.getBusinesses(regionId);
+    return businesses.find(b => b.id === businessId) || null;
   }
 
   // --------------------------------------------------------------------------
-  // CONTACTS (People at a target company)
+  // CONTACTS (People at businesses in a region)
+  // 
+  // Contacts are stored per-region (not per-business) for easier querying
+  // and visualization. Each contact has a business_id to link them.
   // --------------------------------------------------------------------------
 
   /**
-   * Add a contact at a target company.
-   * Each target has its own contacts.csv with 2-5 key people.
+   * Add a contact at a business.
+   * Contacts are stored in a single CSV per region with business_id reference.
    */
-  static addContact(regionId: string, targetId: string, contact: Contact): string {
-    const contactsFile = path.join(DATA_DIR, 'regions', regionId, 'targets', targetId, 'contacts.csv');
+  static addContact(regionId: string, contact: Contact): string {
+    const contactsFile = path.join(DATA_DIR, 'regions', regionId, 'contacts.csv');
     const id = 'contact_' + Date.now().toString() + '_' + Math.random().toString(36).substr(2, 4);
     
     const record = {
       id,
-      target_id: targetId,
+      business_id: contact.businessId,
+      region_id: regionId,
       name: contact.name,
       role: contact.role,
       linkedin: contact.linkedin || '',
@@ -298,46 +312,204 @@ export class SDRSkillSet {
   }
 
   /**
-   * Get all contacts for a target
+   * Get all contacts in a region
    */
-  static getContacts(regionId: string, targetId: string): any[] {
-    const file = path.join(DATA_DIR, 'regions', regionId, 'targets', targetId, 'contacts.csv');
+  static getContacts(regionId: string): any[] {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'contacts.csv');
     return CSVManager.read(file);
+  }
+
+  /**
+   * Get contacts for a specific business
+   */
+  static getContactsForBusiness(regionId: string, businessId: string): any[] {
+    const contacts = this.getContacts(regionId);
+    return contacts.filter(c => c.business_id === businessId);
   }
 
   /**
    * Update a contact
    */
-  static updateContact(regionId: string, targetId: string, contactId: string, updates: Partial<Contact & { status: string }>): boolean {
-    const file = path.join(DATA_DIR, 'regions', regionId, 'targets', targetId, 'contacts.csv');
+  static updateContact(regionId: string, contactId: string, updates: Partial<Contact & { status: string }>): boolean {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'contacts.csv');
     const updateData: any = { ...updates };
     if (updates.researchNotes !== undefined) {
       updateData.research_notes = updates.researchNotes;
       delete updateData.researchNotes;
     }
+    if (updates.businessId !== undefined) {
+      updateData.business_id = updates.businessId;
+      delete updateData.businessId;
+    }
     return CSVManager.update(file, 'id', contactId, updateData);
   }
 
   /**
-   * Get all contacts across all targets in a region (for overview)
+   * Get a single contact by ID
    */
-  static getAllContactsInRegion(regionId: string): any[] {
-    const targets = this.getTargets(regionId);
-    const allContacts: any[] = [];
+  static getContact(regionId: string, contactId: string): any | null {
+    const contacts = this.getContacts(regionId);
+    return contacts.find(c => c.id === contactId) || null;
+  }
+
+  // --------------------------------------------------------------------------
+  // STATUSES (Customizable workflow stages)
+  // --------------------------------------------------------------------------
+
+  /**
+   * Add a business status. Statuses define the stages a business moves through.
+   */
+  static addBusinessStatus(status: Status): string {
+    const file = path.join(DATA_DIR, 'business_statuses.csv');
+    const existing = CSVManager.read(file);
+    const id = status.name.toLowerCase().replace(/\s+/g, '_');
     
-    for (const target of targets) {
-      const contacts = this.getContacts(regionId, target.id);
-      for (const contact of contacts) {
-        allContacts.push({
-          ...contact,
-          targetName: target.name,
-          targetDomain: target.domain
-        });
-      }
+    if (existing.some(s => s.id === id)) {
+      console.log(`⚠️ Status "${status.name}" already exists`);
+      return id;
     }
     
-    return allContacts;
+    const maxOrder = existing.reduce((max, s) => Math.max(max, parseInt(s.order) || 0), 0);
+    
+    const record = {
+      id,
+      name: status.name,
+      description: status.description || '',
+      color: status.color,
+      order: status.order ?? maxOrder + 1,
+      created_at: new Date().toISOString()
+    };
+    
+    CSVManager.append(file, record);
+    console.log(`✅ Business status added: ${status.name}`);
+    return id;
+  }
+
+  /**
+   * Get all business statuses (ordered by their funnel position)
+   */
+  static getBusinessStatuses(): any[] {
+    const file = path.join(DATA_DIR, 'business_statuses.csv');
+    return CSVManager.read(file).sort((a, b) => (parseInt(a.order) || 0) - (parseInt(b.order) || 0));
+  }
+
+  /**
+   * Update a business status
+   */
+  static updateBusinessStatus(statusId: string, updates: Partial<Status>): boolean {
+    const file = path.join(DATA_DIR, 'business_statuses.csv');
+    return CSVManager.update(file, 'id', statusId, updates);
+  }
+
+  /**
+   * Remove a business status
+   */
+  static removeBusinessStatus(statusId: string): boolean {
+    const file = path.join(DATA_DIR, 'business_statuses.csv');
+    return CSVManager.delete(file, 'id', statusId);
+  }
+
+  /**
+   * Add a contact status. Statuses define the stages a contact moves through.
+   */
+  static addContactStatus(status: Status): string {
+    const file = path.join(DATA_DIR, 'contact_statuses.csv');
+    const existing = CSVManager.read(file);
+    const id = status.name.toLowerCase().replace(/\s+/g, '_');
+    
+    if (existing.some(s => s.id === id)) {
+      console.log(`⚠️ Status "${status.name}" already exists`);
+      return id;
+    }
+    
+    const maxOrder = existing.reduce((max, s) => Math.max(max, parseInt(s.order) || 0), 0);
+    
+    const record = {
+      id,
+      name: status.name,
+      description: status.description || '',
+      color: status.color,
+      order: status.order ?? maxOrder + 1,
+      created_at: new Date().toISOString()
+    };
+    
+    CSVManager.append(file, record);
+    console.log(`✅ Contact status added: ${status.name}`);
+    return id;
+  }
+
+  /**
+   * Get all contact statuses (ordered by their funnel position)
+   */
+  static getContactStatuses(): any[] {
+    const file = path.join(DATA_DIR, 'contact_statuses.csv');
+    return CSVManager.read(file).sort((a, b) => (parseInt(a.order) || 0) - (parseInt(b.order) || 0));
+  }
+
+  /**
+   * Update a contact status
+   */
+  static updateContactStatus(statusId: string, updates: Partial<Status>): boolean {
+    const file = path.join(DATA_DIR, 'contact_statuses.csv');
+    return CSVManager.update(file, 'id', statusId, updates);
+  }
+
+  /**
+   * Remove a contact status
+   */
+  static removeContactStatus(statusId: string): boolean {
+    const file = path.join(DATA_DIR, 'contact_statuses.csv');
+    return CSVManager.delete(file, 'id', statusId);
+  }
+
+  /**
+   * Suggest default statuses for a new setup.
+   */
+  static suggestDefaultStatuses(): { businessStatuses: Status[], contactStatuses: Status[] } {
+    return {
+      businessStatuses: [
+        { name: 'New', description: 'Business identified but not yet researched', color: '#a5a6ff', order: 1 },
+        { name: 'Researched', description: 'Business has been researched and qualified', color: '#7ee787', order: 2 },
+        { name: 'Contacted', description: 'Initial outreach sent to contacts', color: '#d29922', order: 3 },
+        { name: 'Engaged', description: 'Contact has responded or shown interest', color: '#58a6ff', order: 4 },
+        { name: 'Meeting Booked', description: 'Meeting scheduled with contact', color: '#a371f7', order: 5 },
+        { name: 'Qualified', description: 'Confirmed as qualified opportunity', color: '#7ee787', order: 6 },
+        { name: 'Disqualified', description: 'Not a fit or no longer pursuing', color: '#f88', order: 7 },
+        { name: 'Unresponsive', description: 'No response after multiple attempts', color: '#888', order: 8 }
+      ],
+      contactStatuses: [
+        { name: 'Identified', description: 'Contact found and added to list', color: '#a5a6ff', order: 1 },
+        { name: 'Researched', description: 'Research completed on contact', color: '#7ee787', order: 2 },
+        { name: 'Queued', description: 'Ready for outreach', color: '#d29922', order: 3 },
+        { name: 'Contacted', description: 'Initial outreach sent', color: '#d29922', order: 4 },
+        { name: 'Follow-up', description: 'Follow-up message sent', color: '#d29922', order: 5 },
+        { name: 'Replied', description: 'Contact has responded', color: '#58a6ff', order: 6 },
+        { name: 'Interested', description: 'Expressed interest in learning more', color: '#58a6ff', order: 7 },
+        { name: 'Meeting Booked', description: 'Meeting scheduled', color: '#a371f7', order: 8 },
+        { name: 'Not Interested', description: 'Declined or asked to stop contact', color: '#f88', order: 9 },
+        { name: 'Bounced', description: 'Email bounced or invalid contact', color: '#f88', order: 10 },
+        { name: 'Unresponsive', description: 'No response after sequence complete', color: '#888', order: 11 }
+      ]
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // LEGACY COMPATIBILITY
+  // These methods maintain backwards compatibility with old "target" naming
+  // --------------------------------------------------------------------------
+
+  /** @deprecated Use addBusiness instead */
+  static addTarget(regionId: string, target: Business): string {
+    return this.addBusiness(regionId, target);
+  }
+
+  /** @deprecated Use getBusinesses instead */
+  static getTargets(regionId: string): any[] {
+    return this.getBusinesses(regionId);
+  }
+
+  /** @deprecated Use updateBusiness instead */
+  static updateTarget(regionId: string, targetId: string, updates: Partial<Business & { status: string }>): boolean {
+    return this.updateBusiness(regionId, targetId, updates);
   }
 }
-
-
