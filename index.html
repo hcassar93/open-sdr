@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open SDR Portal</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #0f0f0f; 
+            color: #e0e0e0; 
+            margin: 0; 
+            padding: 20px;
+            line-height: 1.5;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #333;
+        }
+        h1 { 
+            color: #fff; 
+            font-size: 24px;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        h1 .badge {
+            font-size: 12px;
+            background: #2d5a27;
+            color: #7ee787;
+            padding: 4px 8px;
+            border-radius: 12px;
+        }
+        h2 { color: #fff; font-size: 16px; margin: 0 0 16px; }
+        h3 { color: #fff; font-size: 14px; margin: 0 0 12px; }
+        
+        .phase-indicator {
+            display: flex;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .phase {
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #1a1a1a;
+            color: #888;
+        }
+        .phase.active {
+            background: #1a3a5c;
+            color: #58a6ff;
+        }
+        .phase.completed {
+            background: #1a3a1a;
+            color: #7ee787;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+        }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .card { 
+            background: #161616; 
+            padding: 16px; 
+            border-radius: 8px; 
+            border: 1px solid #333;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #222;
+        }
+        .stat:last-child { border-bottom: none; }
+        .stat-label { color: #888; }
+        .stat-value { color: #fff; font-weight: 500; }
+        
+        .persona-chip {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #1a2a3a;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 4px 4px 4px 0;
+            color: #8ab4f8;
+        }
+        
+        .region-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .region-item {
+            padding: 12px;
+            background: #1a1a1a;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .region-item:hover { background: #222; }
+        .region-item.selected { 
+            background: #1a3a5c;
+            border: 1px solid #58a6ff;
+        }
+        .region-name { font-weight: 500; }
+        .region-stats { font-size: 12px; color: #888; margin-top: 4px; }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        table { 
+            width: 100%; 
+            border-collapse: collapse;
+        }
+        th, td { 
+            text-align: left; 
+            padding: 10px 12px; 
+            border-bottom: 1px solid #333;
+            font-size: 13px;
+        }
+        th { 
+            background: #1a1a1a; 
+            color: #888;
+            font-weight: 500;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        tr:hover td { background: #1a1a1a; }
+        tr.target-row { cursor: pointer; }
+        tr.target-row.selected td { background: #1a2a3a; }
+        
+        .badge { 
+            padding: 3px 8px; 
+            border-radius: 12px; 
+            font-size: 11px; 
+            font-weight: 500;
+        }
+        .status-active, .status-identified, .status-researched { background: #1a3a1a; color: #7ee787; }
+        .status-pending { background: #3d2c00; color: #d29922; }
+        .status-new { background: #1a1a3a; color: #a5a6ff; }
+        .priority-1 { background: #3d1a1a; color: #f88; }
+        .priority-2 { background: #3d2c00; color: #d29922; }
+        .priority-3 { background: #1a3a1a; color: #7ee787; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .btn {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn:hover {
+            background: #222;
+            border-color: #444;
+        }
+        .btn-primary {
+            background: #238636;
+            border-color: #238636;
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: #2ea043;
+        }
+        
+        .link { color: #58a6ff; text-decoration: none; }
+        .link:hover { text-decoration: underline; }
+        
+        .refresh-btn {
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 16px;
+        }
+        .refresh-btn:hover { color: #fff; }
+        
+        .contacts-nested {
+            margin-top: 16px;
+            padding: 16px;
+            background: #1a1a1a;
+            border-radius: 8px;
+        }
+        
+        .contact-card {
+            padding: 12px;
+            background: #222;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+        .contact-card:last-child { margin-bottom: 0; }
+        .contact-name { font-weight: 500; color: #fff; }
+        .contact-role { font-size: 12px; color: #888; }
+        .contact-notes { font-size: 12px; color: #aaa; margin-top: 8px; }
+        .contact-links { margin-top: 8px; }
+        
+        .truncate {
+            max-width: 200px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>
+                Open SDR Portal
+                <span class="badge" id="phase-badge">Loading...</span>
+            </h1>
+            <div class="phase-indicator" id="phase-indicator">
+                <span class="phase" data-phase="product">Product</span>
+                <span class="phase" data-phase="personas">Personas</span>
+                <span class="phase" data-phase="regions">Regions</span>
+                <span class="phase" data-phase="targets">Targets</span>
+                <span class="phase" data-phase="contacts">Contacts</span>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Product</h2>
+                        <button class="refresh-btn" onclick="loadAll()" title="Refresh">↻</button>
+                    </div>
+                    <div id="product-info">
+                        <div class="empty-state">Loading...</div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Personas</h2>
+                    </div>
+                    <div id="personas-info">
+                        <div class="empty-state">No personas</div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Regions</h2>
+                    </div>
+                    <div class="region-list" id="region-list">
+                        <div class="empty-state">No regions</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 id="targets-title">Targets</h2>
+                    </div>
+                    <div id="targets-content">
+                        <div class="empty-state">Select a region to view targets</div>
+                    </div>
+                </div>
+
+                <div class="card" id="contacts-card" style="display: none;">
+                    <div class="card-header">
+                        <h2 id="contacts-title">Contacts</h2>
+                    </div>
+                    <div id="contacts-content">
+                        <div class="empty-state">Select a target to view contacts</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let state = {
+            product: null,
+            personas: [],
+            regions: [],
+            selectedRegion: null,
+            targets: [],
+            selectedTarget: null,
+            contacts: []
+        };
+
+        // CSV parsing helper
+        function parseCSV(text) {
+            if (!text.trim()) return [];
+            const lines = text.split('\n').filter(l => l.trim());
+            if (lines.length < 2) return [];
+            const headers = lines[0].split(',').map(h => h.trim());
+            return lines.slice(1).map(line => {
+                const values = parseCSVLine(line);
+                return headers.reduce((obj, header, i) => {
+                    obj[header] = values[i]?.trim() || '';
+                    return obj;
+                }, {});
+            });
+        }
+
+        // Handle quoted CSV values
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current);
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current);
+            return result;
+        }
+
+        async function fetchCSV(path) {
+            try {
+                const response = await fetch(`/data/${path}`);
+                if (!response.ok) return [];
+                return parseCSV(await response.text());
+            } catch (e) {
+                console.error('Error fetching CSV:', path, e);
+                return [];
+            }
+        }
+
+        async function loadAll() {
+            // Load product
+            const products = await fetchCSV('product.csv');
+            state.product = products[0] || null;
+            
+            // Load personas
+            state.personas = await fetchCSV('personas.csv');
+            
+            // Load regions
+            state.regions = await fetchCSV('regions.csv');
+            
+            // Determine phase
+            let phase = 'product';
+            if (state.product) phase = 'product';
+            if (state.personas.length > 0) phase = 'personas';
+            if (state.regions.length > 0) phase = 'regions';
+            
+            // Count targets and contacts per region
+            let totalTargets = 0;
+            let totalContacts = 0;
+            for (const region of state.regions) {
+                const targets = await fetchCSV(`regions/${region.id}/targets.csv`);
+                region.targetCount = targets.length;
+                totalTargets += targets.length;
+                
+                let contactCount = 0;
+                for (const target of targets) {
+                    const contacts = await fetchCSV(`regions/${region.id}/targets/${target.id}/contacts.csv`);
+                    contactCount += contacts.length;
+                }
+                region.contactCount = contactCount;
+                totalContacts += contactCount;
+                
+                if (targets.length > 0) phase = 'targets';
+                if (contactCount > 0) phase = 'contacts';
+            }
+            
+            // Update UI
+            renderProduct();
+            renderPersonas();
+            renderRegions();
+            updatePhaseIndicator(phase);
+            
+            // Select first region if none selected
+            if (!state.selectedRegion && state.regions.length > 0) {
+                selectRegion(state.regions[0].id);
+            }
+        }
+
+        function updatePhaseIndicator(currentPhase) {
+            document.getElementById('phase-badge').textContent = currentPhase;
+            const phases = ['product', 'personas', 'regions', 'targets', 'contacts'];
+            const currentIndex = phases.indexOf(currentPhase);
+            
+            document.querySelectorAll('.phase').forEach((el, i) => {
+                el.classList.remove('active', 'completed');
+                if (i < currentIndex) el.classList.add('completed');
+                if (i === currentIndex) el.classList.add('active');
+            });
+        }
+
+        function renderProduct() {
+            const container = document.getElementById('product-info');
+            if (!state.product) {
+                container.innerHTML = '<div class="empty-state">No product defined. Run CLI to start.</div>';
+                return;
+            }
+            
+            container.innerHTML = `
+                <div class="stat">
+                    <span class="stat-label">Name</span>
+                    <span class="stat-value">${state.product.name}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Value Prop</span>
+                    <span class="stat-value truncate" title="${state.product.value_prop}">${state.product.value_prop?.substring(0, 40)}${state.product.value_prop?.length > 40 ? '...' : ''}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Regions</span>
+                    <span class="stat-value">${state.regions.length}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Targets</span>
+                    <span class="stat-value">${state.regions.reduce((sum, r) => sum + (r.targetCount || 0), 0)}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">Contacts</span>
+                    <span class="stat-value">${state.regions.reduce((sum, r) => sum + (r.contactCount || 0), 0)}</span>
+                </div>
+            `;
+        }
+
+        function renderPersonas() {
+            const container = document.getElementById('personas-info');
+            if (state.personas.length === 0) {
+                container.innerHTML = '<div class="empty-state">No personas defined</div>';
+                return;
+            }
+            
+            container.innerHTML = state.personas.map(p => `
+                <div class="stat">
+                    <span class="stat-label">${p.title}</span>
+                    <span class="stat-value truncate" title="${p.pain_points}">${p.pain_points?.substring(0, 30) || '-'}...</span>
+                </div>
+            `).join('');
+        }
+
+        function renderRegions() {
+            const container = document.getElementById('region-list');
+            if (state.regions.length === 0) {
+                container.innerHTML = '<div class="empty-state">No regions defined</div>';
+                return;
+            }
+            
+            container.innerHTML = state.regions.map(r => `
+                <div class="region-item ${state.selectedRegion === r.id ? 'selected' : ''}" 
+                     onclick="selectRegion('${r.id}')">
+                    <div class="region-name">${r.name} <span class="badge priority-${r.priority}">P${r.priority}</span></div>
+                    <div class="region-stats">${r.targetCount || 0} targets · ${r.contactCount || 0} contacts</div>
+                </div>
+            `).join('');
+        }
+
+        async function selectRegion(regionId) {
+            state.selectedRegion = regionId;
+            state.selectedTarget = null;
+            const region = state.regions.find(r => r.id === regionId);
+            
+            document.getElementById('targets-title').textContent = `Targets — ${region.name}`;
+            
+            // Load targets for this region
+            state.targets = await fetchCSV(`regions/${regionId}/targets.csv`);
+            
+            renderTargets();
+            renderRegions();
+            
+            // Hide contacts until a target is selected
+            document.getElementById('contacts-card').style.display = 'none';
+        }
+
+        async function selectTarget(targetId) {
+            state.selectedTarget = targetId;
+            const target = state.targets.find(t => t.id === targetId);
+            
+            document.getElementById('contacts-title').textContent = `Contacts — ${target.name}`;
+            
+            // Load contacts for this target
+            state.contacts = await fetchCSV(`regions/${state.selectedRegion}/targets/${targetId}/contacts.csv`);
+            
+            renderTargets();
+            renderContacts();
+            
+            // Show contacts card
+            document.getElementById('contacts-card').style.display = 'block';
+        }
+
+        function renderTargets() {
+            const container = document.getElementById('targets-content');
+            if (state.targets.length === 0) {
+                container.innerHTML = '<div class="empty-state">No targets yet. Use the agent to find targets.</div>';
+                return;
+            }
+            
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Domain</th>
+                            <th>Description</th>
+                            <th>Persona Fit</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${state.targets.map(t => `
+                            <tr class="target-row ${state.selectedTarget === t.id ? 'selected' : ''}" onclick="selectTarget('${t.id}')">
+                                <td><strong>${t.name}</strong></td>
+                                <td><a class="link" href="https://${t.domain}" target="_blank" onclick="event.stopPropagation()">${t.domain}</a></td>
+                                <td class="truncate" title="${t.description}">${t.description?.substring(0, 50)}${t.description?.length > 50 ? '...' : ''}</td>
+                                <td class="truncate" title="${t.persona_fit}">${t.persona_fit?.substring(0, 40) || '-'}${t.persona_fit?.length > 40 ? '...' : ''}</td>
+                                <td><span class="badge status-${t.status}">${t.status}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function renderContacts() {
+            const container = document.getElementById('contacts-content');
+            if (state.contacts.length === 0) {
+                container.innerHTML = '<div class="empty-state">No contacts yet for this target.</div>';
+                return;
+            }
+            
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Role</th>
+                            <th>LinkedIn</th>
+                            <th>Notes</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${state.contacts.map(c => `
+                            <tr>
+                                <td><strong>${c.name}</strong></td>
+                                <td>${c.role}</td>
+                                <td>${c.linkedin ? `<a class="link" href="https://${c.linkedin}" target="_blank">Profile</a>` : '-'}</td>
+                                <td class="truncate" title="${c.research_notes}">${c.research_notes?.substring(0, 40) || c.notes?.substring(0, 40) || '-'}...</td>
+                                <td><span class="badge status-${c.status}">${c.status}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // Initial load
+        loadAll();
+        
+        // Auto-refresh every 5 seconds
+        setInterval(loadAll, 5000);
+    </script>
+</body>
+</html>
