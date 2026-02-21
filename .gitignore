@@ -18,3 +18,4 @@ logs/
 
 # Build output
 dist/
+data/
