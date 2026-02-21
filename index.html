@@ -227,6 +227,68 @@
             gap: 12px;
             margin-bottom: 16px;
         }
+        .setup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .setup-grid .card:first-child {
+            grid-column: 1 / -1;
+        }
+        .setup-item {
+            padding: 12px;
+            background: #1a1a1a;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+        .setup-item:last-child {
+            margin-bottom: 0;
+        }
+        .setup-item-title {
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+        .setup-item-subtitle {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+        }
+        .setup-item-description {
+            font-size: 13px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        .setup-item-meta {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            background: #1a1a1a;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            margin-right: 6px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+        .status-name {
+            font-size: 12px;
+            color: #fff;
+        }
+        .status-order {
+            font-size: 11px;
+            color: #666;
+        }
         .summary-stat {
             text-align: center;
             padding: 12px;
@@ -546,7 +608,8 @@
                 <button class="refresh-btn" onclick="loadAll()" title="Refresh">↻</button>
             </h1>
             <div class="tabs">
-                <button class="tab active" onclick="switchTab('businesses')" id="tab-businesses">Businesses</button>
+                <button class="tab active" onclick="switchTab('setup')" id="tab-setup">Setup</button>
+                <button class="tab" onclick="switchTab('businesses')" id="tab-businesses">Businesses</button>
                 <button class="tab" onclick="switchTab('contacts')" id="tab-contacts">Contacts</button>
             </div>
         </header>
@@ -579,7 +642,32 @@
                     </div>
                 </div>
                 
-                <div id="businesses-tab">
+                <div id="setup-tab">
+                    <div class="setup-grid">
+                        <div class="card">
+                            <div class="card-header"><h2>Product</h2></div>
+                            <div id="setup-product"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h2>Personas</h2></div>
+                            <div id="setup-personas"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h2>Business Statuses</h2></div>
+                            <div id="setup-business-statuses"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h2>Contact Statuses</h2></div>
+                            <div id="setup-contact-statuses"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h2>Regions</h2></div>
+                            <div id="setup-regions"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="businesses-tab" style="display: none;">
                     <div id="businesses-list-view" class="list-view">
                         <div class="card">
                             <div class="card-header">
@@ -643,11 +731,13 @@
             contacts: [],
             businessStatuses: [],
             contactStatuses: [],
+            product: null,
+            personas: [],
             loadedRegions: new Map(),
             selectedRegion: null,
             selectedBusiness: null,
             selectedContact: null,
-            activeTab: 'businesses',
+            activeTab: 'setup',
             businessViewMode: 'list',
             contactViewMode: 'list',
             businessSearchTerm: '',
@@ -697,7 +787,7 @@
         function syncToUrl(replace) {
             var params = new URLSearchParams();
             if (state.selectedRegion) params.set('region', state.selectedRegion);
-            if (state.activeTab !== 'businesses') params.set('tab', state.activeTab);
+            if (state.activeTab !== 'setup') params.set('tab', state.activeTab);
             if (state.businessViewMode !== 'list') params.set('bizView', state.businessViewMode);
             if (state.contactViewMode !== 'list') params.set('conView', state.contactViewMode);
             if (state.businessSearchTerm) params.set('bizSearch', state.businessSearchTerm);
@@ -725,7 +815,7 @@
 
         function applyUrlState() {
             var p = getUrlParams();
-            state.activeTab = p.tab || 'businesses';
+            state.activeTab = p.tab || 'setup';
             state.businessViewMode = p.bizView || 'list';
             state.contactViewMode = p.conView || 'list';
             state.businessSearchTerm = p.bizSearch;
@@ -801,26 +891,36 @@
             Promise.all([
                 fetchCSV('regions.csv'),
                 fetchCSV('business_statuses.csv'),
-                fetchCSV('contact_statuses.csv')
+                fetchCSV('contact_statuses.csv'),
+                fetchCSV('product.csv'),
+                fetchCSV('personas.csv')
             ]).then(function(results) {
                 var regions = results[0];
                 var businessStatuses = results[1];
                 var contactStatuses = results[2];
+                var product = results[3];
+                var personas = results[4];
                 
                 state.regions = regions.map(function(r) {
                     var cached = state.loadedRegions.get(r.id);
                     return {
                         id: r.id,
                         name: r.name,
+                        definition: r.definition,
                         priority: r.priority,
+                        estimated_targets: r.estimated_targets,
+                        status: r.status,
                         businessCount: cached ? cached.businesses.length : null,
                         contactCount: cached ? cached.contacts.length : null
                     };
                 });
                 state.businessStatuses = businessStatuses;
                 state.contactStatuses = contactStatuses;
+                state.product = product.length > 0 ? product[0] : null;
+                state.personas = personas;
                 
                 renderRegions();
+                renderSetup();
                 updateSummaryStats();
                 
                 // Apply URL state after loading regions
@@ -873,6 +973,93 @@
             });
             document.getElementById('stat-businesses').textContent = totalBiz;
             document.getElementById('stat-contacts').textContent = totalContacts;
+        }
+
+        function renderSetup() {
+            // Product
+            var productContainer = document.getElementById('setup-product');
+            if (state.product) {
+                var p = state.product;
+                productContainer.innerHTML = '<div class="setup-item">' +
+                    '<div class="setup-item-title">' + p.name + '</div>' +
+                    (p.description ? '<div class="setup-item-description">' + p.description + '</div>' : '') +
+                    (p.value_prop ? '<div class="setup-item-meta"><strong>Value Prop:</strong></div><div class="setup-item-description">' + p.value_prop + '</div>' : '') +
+                    (p.differentiator ? '<div class="setup-item-meta"><strong>Differentiator:</strong></div><div class="setup-item-description">' + p.differentiator + '</div>' : '') +
+                    (p.pricing_model ? '<div class="setup-item-meta"><span class="badge">' + p.pricing_model + '</span></div>' : '') +
+                '</div>';
+            } else {
+                productContainer.innerHTML = '<div class="empty-state">No product configured</div>';
+            }
+            
+            // Personas
+            var personasContainer = document.getElementById('setup-personas');
+            if (state.personas.length > 0) {
+                var html = '';
+                state.personas.forEach(function(persona) {
+                    html += '<div class="setup-item">' +
+                        '<div class="setup-item-title">' + persona.title + '</div>' +
+                        (persona.description ? '<div class="setup-item-description">' + persona.description + '</div>' : '') +
+                        (persona.pain_points ? '<div class="setup-item-meta"><strong>Pain Points:</strong></div><div class="setup-item-description">' + persona.pain_points + '</div>' : '') +
+                        (persona.goals ? '<div class="setup-item-meta"><strong>Goals:</strong></div><div class="setup-item-description">' + persona.goals + '</div>' : '') +
+                    '</div>';
+                });
+                personasContainer.innerHTML = html;
+            } else {
+                personasContainer.innerHTML = '<div class="empty-state">No personas configured</div>';
+            }
+            
+            // Business Statuses
+            var bizStatusContainer = document.getElementById('setup-business-statuses');
+            if (state.businessStatuses.length > 0) {
+                var html = '<div style="padding: 12px;">';
+                state.businessStatuses.forEach(function(s) {
+                    html += '<div class="status-chip">' +
+                        '<span class="status-dot" style="background: ' + s.color + '"></span>' +
+                        '<span class="status-name">' + s.name + '</span>' +
+                        '<span class="status-order">#' + s.order + '</span>' +
+                    '</div>';
+                });
+                html += '</div>';
+                bizStatusContainer.innerHTML = html;
+            } else {
+                bizStatusContainer.innerHTML = '<div class="empty-state">No business statuses</div>';
+            }
+            
+            // Contact Statuses
+            var conStatusContainer = document.getElementById('setup-contact-statuses');
+            if (state.contactStatuses.length > 0) {
+                var html = '<div style="padding: 12px;">';
+                state.contactStatuses.forEach(function(s) {
+                    html += '<div class="status-chip">' +
+                        '<span class="status-dot" style="background: ' + s.color + '"></span>' +
+                        '<span class="status-name">' + s.name + '</span>' +
+                        '<span class="status-order">#' + s.order + '</span>' +
+                    '</div>';
+                });
+                html += '</div>';
+                conStatusContainer.innerHTML = html;
+            } else {
+                conStatusContainer.innerHTML = '<div class="empty-state">No contact statuses</div>';
+            }
+            
+            // Regions
+            var regionsContainer = document.getElementById('setup-regions');
+            if (state.regions.length > 0) {
+                var html = '';
+                state.regions.forEach(function(r) {
+                    html += '<div class="setup-item">' +
+                        '<div class="setup-item-title">' + r.name + ' <span class="badge priority-' + r.priority + '">P' + r.priority + '</span></div>' +
+                        (r.definition ? '<div class="setup-item-subtitle">' + r.definition + '</div>' : '') +
+                        '<div class="setup-item-meta">' +
+                            (r.estimated_targets ? '<span class="badge">~' + r.estimated_targets + ' targets</span>' : '') +
+                            (r.status ? '<span class="badge">' + r.status + '</span>' : '') +
+                        '</div>' +
+                    '</div>';
+                });
+                regionsContainer.innerHTML = html;
+            } else {
+                regionsContainer.innerHTML = '<div class="empty-state">No regions configured</div>';
+            }
         }
 
         function renderRegions() {
@@ -986,15 +1173,17 @@
             state.activeTab = tab;
             state.selectedBusiness = null;
             state.selectedContact = null;
+            document.getElementById('tab-setup').className = 'tab' + (tab === 'setup' ? ' active' : '');
             document.getElementById('tab-businesses').className = 'tab' + (tab === 'businesses' ? ' active' : '');
             document.getElementById('tab-contacts').className = 'tab' + (tab === 'contacts' ? ' active' : '');
+            document.getElementById('setup-tab').style.display = tab === 'setup' ? 'block' : 'none';
             document.getElementById('businesses-tab').style.display = tab === 'businesses' ? 'block' : 'none';
             document.getElementById('contacts-tab').style.display = tab === 'contacts' ? 'block' : 'none';
             updateViewDisplay();
             if (tab === 'businesses') {
                 renderBusinessesToolbar();
                 applyBusinessFilters();
-            } else {
+            } else if (tab === 'contacts') {
                 renderContactsToolbar();
                 applyContactFilters();
             }
@@ -1729,8 +1918,10 @@
                 if (prev.type === 'business') {
                     // Switch tab without clearing state to avoid flash
                     state.activeTab = 'businesses';
+                    document.getElementById('tab-setup').className = 'tab';
                     document.getElementById('tab-businesses').className = 'tab active';
                     document.getElementById('tab-contacts').className = 'tab';
+                    document.getElementById('setup-tab').style.display = 'none';
                     document.getElementById('businesses-tab').style.display = 'block';
                     document.getElementById('contacts-tab').style.display = 'none';
                     openBusinessDetail(prev.id);
@@ -1757,8 +1948,10 @@
                 if (prev.type === 'contact') {
                     // Switch tab without clearing state to avoid flash
                     state.activeTab = 'contacts';
+                    document.getElementById('tab-setup').className = 'tab';
                     document.getElementById('tab-businesses').className = 'tab';
                     document.getElementById('tab-contacts').className = 'tab active';
+                    document.getElementById('setup-tab').style.display = 'none';
                     document.getElementById('businesses-tab').style.display = 'none';
                     document.getElementById('contacts-tab').style.display = 'block';
                     openContactDetail(prev.id);
@@ -1783,8 +1976,10 @@
             }
             // Switch tab without clearing detail state (avoid flash)
             state.activeTab = 'businesses';
+            document.getElementById('tab-setup').className = 'tab';
             document.getElementById('tab-businesses').className = 'tab active';
             document.getElementById('tab-contacts').className = 'tab';
+            document.getElementById('setup-tab').style.display = 'none';
             document.getElementById('businesses-tab').style.display = 'block';
             document.getElementById('contacts-tab').style.display = 'none';
             openBusinessDetail(businessId);
@@ -1797,8 +1992,10 @@
             }
             // Switch tab without clearing detail state (avoid flash)
             state.activeTab = 'contacts';
+            document.getElementById('tab-setup').className = 'tab';
             document.getElementById('tab-businesses').className = 'tab';
             document.getElementById('tab-contacts').className = 'tab active';
+            document.getElementById('setup-tab').style.display = 'none';
             document.getElementById('businesses-tab').style.display = 'none';
             document.getElementById('contacts-tab').style.display = 'block';
             openContactDetail(contactId);
@@ -1812,15 +2009,20 @@
             Promise.all([
                 fetchCSV('regions.csv'),
                 fetchCSV('business_statuses.csv'),
-                fetchCSV('contact_statuses.csv')
+                fetchCSV('contact_statuses.csv'),
+                fetchCSV('product.csv'),
+                fetchCSV('personas.csv')
             ]).then(function(results) {
                 state.regions = results[0].map(function(r) {
                     var cached = state.loadedRegions.get(r.id);
-                    return { id: r.id, name: r.name, priority: r.priority, businessCount: cached ? cached.businesses.length : null, contactCount: cached ? cached.contacts.length : null };
+                    return { id: r.id, name: r.name, definition: r.definition, priority: r.priority, estimated_targets: r.estimated_targets, status: r.status, businessCount: cached ? cached.businesses.length : null, contactCount: cached ? cached.contacts.length : null };
                 });
                 state.businessStatuses = results[1];
                 state.contactStatuses = results[2];
+                state.product = results[3].length > 0 ? results[3][0] : null;
+                state.personas = results[4];
                 renderRegions();
+                renderSetup();
                 updateSummaryStats();
                 if (currentRegion) selectRegion(currentRegion, true);
             });
