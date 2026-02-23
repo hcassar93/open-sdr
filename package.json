@@ -11,24 +11,31 @@
     "build": "tsc",
     "start": "node dist/cli.js start",
     "dev": "tsx src/cli.ts",
+    "server": "tsx src/server.ts",
     "web": "npx serve . -l 3000",
     "portal": "tsx src/cli.ts portal",
     "status": "tsx src/cli.ts status",
     "reset": "tsx src/cli.ts reset"
   },
   "dependencies": {
+    "ansi-to-html": "^0.7.2",
+    "chalk": "^5.3.0",
     "commander": "^11.1.0",
     "csv-parse": "^5.5.3",
     "csv-stringify": "^6.4.5",
     "dotenv": "^16.3.1",
-    "chalk": "^5.3.0",
+    "express": "^5.2.1",
+    "inquirer": "^9.2.12",
+    "node-pty": "^1.1.0",
     "ora": "^7.0.1",
-    "inquirer": "^9.2.12"
+    "ws": "^8.19.0"
   },
   "devDependencies": {
-    "typescript": "^5.3.3",
-    "tsx": "^4.7.0",
+    "@types/express": "^5.0.6",
+    "@types/inquirer": "^9.0.7",
     "@types/node": "^20.10.5",
-    "@types/inquirer": "^9.0.7"
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
   }
 }
