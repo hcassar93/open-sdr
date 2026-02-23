@@ -222,10 +222,17 @@
         }
         
         .summary-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            display: flex;
+            flex-wrap: wrap;
             gap: 12px;
             margin-bottom: 16px;
+        }
+        .summary-stat {
+            text-align: center;
+            padding: 12px 16px;
+            background: #1a1a1a;
+            border-radius: 6px;
+            min-width: 80px;
         }
         .setup-grid {
             display: grid;
@@ -614,8 +621,8 @@
             </div>
         </header>
 
-        <div class="grid">
-            <div class="sidebar">
+        <div class="grid" id="main-grid" style="grid-template-columns: 1fr;">
+            <div class="sidebar" id="sidebar" style="display: none;">
                 <div class="card">
                     <div class="card-header">
                         <h2>Regions</h2>
@@ -627,7 +634,7 @@
             </div>
 
             <div class="main-content">
-                <div class="summary-grid">
+                <div class="summary-grid" id="summary-setup">
                     <div class="summary-stat">
                         <div class="number" id="stat-regions">0</div>
                         <div class="label">Regions</div>
@@ -641,6 +648,8 @@
                         <div class="label">Contacts</div>
                     </div>
                 </div>
+                <div class="summary-grid" id="summary-businesses" style="display: none;"></div>
+                <div class="summary-grid" id="summary-contacts" style="display: none;"></div>
                 
                 <div id="setup-tab">
                     <div class="setup-grid">
@@ -973,6 +982,40 @@
             });
             document.getElementById('stat-businesses').textContent = totalBiz;
             document.getElementById('stat-contacts').textContent = totalContacts;
+            
+            // Business status summary
+            var bizStatusCounts = {};
+            state.businessStatuses.forEach(function(s) { bizStatusCounts[s.id] = 0; });
+            state.businesses.forEach(function(b) {
+                if (bizStatusCounts.hasOwnProperty(b.status)) {
+                    bizStatusCounts[b.status]++;
+                }
+            });
+            var bizSummaryHtml = '';
+            state.businessStatuses.forEach(function(s) {
+                bizSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
+                    '<div class="number">' + bizStatusCounts[s.id] + '</div>' +
+                    '<div class="label">' + s.name + '</div>' +
+                '</div>';
+            });
+            document.getElementById('summary-businesses').innerHTML = bizSummaryHtml;
+            
+            // Contact status summary
+            var conStatusCounts = {};
+            state.contactStatuses.forEach(function(s) { conStatusCounts[s.id] = 0; });
+            state.contacts.forEach(function(c) {
+                if (conStatusCounts.hasOwnProperty(c.status)) {
+                    conStatusCounts[c.status]++;
+                }
+            });
+            var conSummaryHtml = '';
+            state.contactStatuses.forEach(function(s) {
+                conSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
+                    '<div class="number">' + conStatusCounts[s.id] + '</div>' +
+                    '<div class="label">' + s.name + '</div>' +
+                '</div>';
+            });
+            document.getElementById('summary-contacts').innerHTML = conSummaryHtml;
         }
 
         function renderSetup() {
@@ -1161,10 +1204,17 @@
             }
             
             // Update tabs UI
+            document.getElementById('tab-setup').className = 'tab' + (state.activeTab === 'setup' ? ' active' : '');
             document.getElementById('tab-businesses').className = 'tab' + (state.activeTab === 'businesses' ? ' active' : '');
             document.getElementById('tab-contacts').className = 'tab' + (state.activeTab === 'contacts' ? ' active' : '');
+            document.getElementById('setup-tab').style.display = state.activeTab === 'setup' ? 'block' : 'none';
             document.getElementById('businesses-tab').style.display = state.activeTab === 'businesses' ? 'block' : 'none';
             document.getElementById('contacts-tab').style.display = state.activeTab === 'contacts' ? 'block' : 'none';
+            document.getElementById('sidebar').style.display = state.activeTab === 'setup' ? 'none' : 'flex';
+            document.getElementById('main-grid').style.gridTemplateColumns = state.activeTab === 'setup' ? '1fr' : '260px minmax(0, 1fr)';
+            document.getElementById('summary-setup').style.display = state.activeTab === 'setup' ? 'flex' : 'none';
+            document.getElementById('summary-businesses').style.display = state.activeTab === 'businesses' ? 'flex' : 'none';
+            document.getElementById('summary-contacts').style.display = state.activeTab === 'contacts' ? 'flex' : 'none';
             
             if (!skipSync) syncToUrl(true);
         }
@@ -1179,6 +1229,11 @@
             document.getElementById('setup-tab').style.display = tab === 'setup' ? 'block' : 'none';
             document.getElementById('businesses-tab').style.display = tab === 'businesses' ? 'block' : 'none';
             document.getElementById('contacts-tab').style.display = tab === 'contacts' ? 'block' : 'none';
+            document.getElementById('sidebar').style.display = tab === 'setup' ? 'none' : 'flex';
+            document.getElementById('main-grid').style.gridTemplateColumns = tab === 'setup' ? '1fr' : '260px minmax(0, 1fr)';
+            document.getElementById('summary-setup').style.display = tab === 'setup' ? 'flex' : 'none';
+            document.getElementById('summary-businesses').style.display = tab === 'businesses' ? 'flex' : 'none';
+            document.getElementById('summary-contacts').style.display = tab === 'contacts' ? 'flex' : 'none';
             updateViewDisplay();
             if (tab === 'businesses') {
                 renderBusinessesToolbar();
@@ -1254,6 +1309,12 @@
                 conBoard.className = 'board-view';
                 conDetail.className = 'detail-view';
             }
+            
+            // Hide summary cards when in detail view
+            var inDetailView = state.selectedBusiness || state.selectedContact;
+            document.getElementById('summary-setup').style.display = state.activeTab === 'setup' ? 'flex' : 'none';
+            document.getElementById('summary-businesses').style.display = (state.activeTab === 'businesses' && !inDetailView) ? 'flex' : 'none';
+            document.getElementById('summary-contacts').style.display = (state.activeTab === 'contacts' && !inDetailView) ? 'flex' : 'none';
         }
 
         function showListView() {
