@@ -229,6 +229,65 @@ export const SKILL_REGISTRY: SkillCategory[] = [
     ]
   },
   {
+    id: 'partners',
+    name: 'Partners',
+    description: 'Channel partners, integration partners, and referral partners. Partners are stored per-region, just like businesses and contacts.',
+    skills: [
+      {
+        id: 'addPartner',
+        name: 'Add Partner',
+        description: 'Add a partner to a region.',
+        phase: 'any',
+        parameters: [
+          { name: 'regionId', type: 'string', required: true, description: 'Region ID' },
+          { name: 'name', type: 'string', required: true, description: 'Partner name' },
+          { name: 'type', type: 'string', required: true, description: 'Partner type (e.g., "Accounting Software", "Payment Processing", "Franchise Network")' },
+          { name: 'description', type: 'string', required: true, description: 'What the partner does / how they relate' },
+          { name: 'website', type: 'string', required: false, description: 'Partner website' },
+          { name: 'contactName', type: 'string', required: false, description: 'Primary contact name' },
+          { name: 'contactEmail', type: 'string', required: false, description: 'Primary contact email' },
+          { name: 'contactPhone', type: 'string', required: false, description: 'Primary contact phone' },
+          { name: 'notes', type: 'string', required: false, description: 'Notes about the partnership' }
+        ],
+        returns: 'Partner ID (string)',
+        example: 'addPartner("region_123", { name: "Xero", type: "Accounting Software", description: "Cloud accounting platform" })'
+      },
+      {
+        id: 'getPartners',
+        name: 'Get Partners',
+        description: 'List all partners in a region.',
+        phase: 'any',
+        parameters: [
+          { name: 'regionId', type: 'string', required: true, description: 'Region ID' }
+        ],
+        returns: 'Array of partner objects'
+      },
+      {
+        id: 'getPartner',
+        name: 'Get Partner',
+        description: 'Get a single partner by ID.',
+        phase: 'any',
+        parameters: [
+          { name: 'regionId', type: 'string', required: true, description: 'Region ID' },
+          { name: 'partnerId', type: 'string', required: true, description: 'Partner ID' }
+        ],
+        returns: 'Partner object or null'
+      },
+      {
+        id: 'updatePartner',
+        name: 'Update Partner',
+        description: 'Update a partner\'s details or status.',
+        phase: 'any',
+        parameters: [
+          { name: 'regionId', type: 'string', required: true, description: 'Region ID' },
+          { name: 'partnerId', type: 'string', required: true, description: 'Partner ID' },
+          { name: 'updates', type: 'object', required: true, description: 'Fields to update' }
+        ],
+        returns: 'boolean (success)'
+      }
+    ]
+  },
+  {
     id: 'portal',
     name: 'Portal',
     description: 'Web portal for visualization',

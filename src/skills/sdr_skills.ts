@@ -50,6 +50,17 @@ export interface Contact {
   researchNotes?: string;
 }
 
+export interface Partner {
+  name: string;
+  type: string;
+  description: string;
+  website?: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  notes?: string;
+}
+
 export interface Status {
   name: string;
   description?: string;
@@ -66,8 +77,10 @@ export interface Status {
 // - regions.csv: Market segments (kept small for git limits)
 // - business_statuses.csv: Workflow stages for businesses
 // - contact_statuses.csv: Workflow stages for contacts
+// - partner_statuses.csv: Workflow stages for partners
 // - regions/{region_id}/businesses.csv: Companies in that region
 // - regions/{region_id}/contacts.csv: People at companies in that region
+// - regions/{region_id}/partners.csv: Partners in that region
 //
 // IMPORTANT: Git has file size limits (~50-100MB). Regions should be small
 // enough that businesses.csv won't exceed this.
@@ -353,6 +366,86 @@ export class SDRSkillSet {
   }
 
   // --------------------------------------------------------------------------
+  // PARTNERS (Channel partners, integration partners, referral partners)
+  //
+  // Partners are stored per-region (data/regions/{region_id}/partners.csv),
+  // just like businesses and contacts.
+  // Businesses link to partners via an optional partner_id field.
+  // --------------------------------------------------------------------------
+
+  /**
+   * Add a partner to a region
+   */
+  static addPartner(regionId: string, partner: Partner): string {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'partners.csv');
+    const id = 'partner_' + Date.now().toString() + '_' + Math.random().toString(36).substr(2, 4);
+    
+    const record = {
+      id,
+      region_id: regionId,
+      name: partner.name,
+      type: partner.type,
+      description: partner.description,
+      website: partner.website || '',
+      contact_name: partner.contactName || '',
+      contact_email: partner.contactEmail || '',
+      contact_phone: partner.contactPhone || '',
+      notes: partner.notes || '',
+      status: 'prospect',
+      created_at: new Date().toISOString()
+    };
+    
+    CSVManager.append(file, record);
+    console.log(`✅ Partner added: ${partner.name}`);
+    return id;
+  }
+
+  /**
+   * Get all partners in a region
+   */
+  static getPartners(regionId: string): any[] {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'partners.csv');
+    return CSVManager.read(file);
+  }
+
+  /**
+   * Get a single partner by ID
+   */
+  static getPartner(regionId: string, partnerId: string): any | null {
+    const partners = this.getPartners(regionId);
+    return partners.find(p => p.id === partnerId) || null;
+  }
+
+  /**
+   * Update a partner
+   */
+  static updatePartner(regionId: string, partnerId: string, updates: Partial<Partner & { status: string }>): boolean {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'partners.csv');
+    const updateData: any = { ...updates };
+    if (updates.contactName !== undefined) {
+      updateData.contact_name = updates.contactName;
+      delete updateData.contactName;
+    }
+    if (updates.contactEmail !== undefined) {
+      updateData.contact_email = updates.contactEmail;
+      delete updateData.contactEmail;
+    }
+    if (updates.contactPhone !== undefined) {
+      updateData.contact_phone = updates.contactPhone;
+      delete updateData.contactPhone;
+    }
+    return CSVManager.update(file, 'id', partnerId, updateData);
+  }
+
+  /**
+   * Remove a partner
+   */
+  static removePartner(regionId: string, partnerId: string): boolean {
+    const file = path.join(DATA_DIR, 'regions', regionId, 'partners.csv');
+    return CSVManager.delete(file, 'id', partnerId);
+  }
+
+  // --------------------------------------------------------------------------
   // STATUSES (Customizable workflow stages)
   // --------------------------------------------------------------------------
 
@@ -459,6 +552,59 @@ export class SDRSkillSet {
    */
   static removeContactStatus(statusId: string): boolean {
     const file = path.join(DATA_DIR, 'contact_statuses.csv');
+    return CSVManager.delete(file, 'id', statusId);
+  }
+
+  /**
+   * Add a partner status. Statuses define the stages a partner moves through.
+   */
+  static addPartnerStatus(status: Status): string {
+    const file = path.join(DATA_DIR, 'partner_statuses.csv');
+    const existing = CSVManager.read(file);
+    const id = status.name.toLowerCase().replace(/\s+/g, '_');
+    
+    if (existing.some(s => s.id === id)) {
+      console.log(`⚠️ Status "${status.name}" already exists`);
+      return id;
+    }
+    
+    const maxOrder = existing.reduce((max, s) => Math.max(max, parseInt(s.order) || 0), 0);
+    
+    const record = {
+      id,
+      name: status.name,
+      description: status.description || '',
+      color: status.color,
+      order: status.order ?? maxOrder + 1,
+      created_at: new Date().toISOString()
+    };
+    
+    CSVManager.append(file, record);
+    console.log(`✅ Partner status added: ${status.name}`);
+    return id;
+  }
+
+  /**
+   * Get all partner statuses (ordered by their position)
+   */
+  static getPartnerStatuses(): any[] {
+    const file = path.join(DATA_DIR, 'partner_statuses.csv');
+    return CSVManager.read(file).sort((a, b) => (parseInt(a.order) || 0) - (parseInt(b.order) || 0));
+  }
+
+  /**
+   * Update a partner status
+   */
+  static updatePartnerStatus(statusId: string, updates: Partial<Status>): boolean {
+    const file = path.join(DATA_DIR, 'partner_statuses.csv');
+    return CSVManager.update(file, 'id', statusId, updates);
+  }
+
+  /**
+   * Remove a partner status
+   */
+  static removePartnerStatus(statusId: string): boolean {
+    const file = path.join(DATA_DIR, 'partner_statuses.csv');
     return CSVManager.delete(file, 'id', statusId);
   }
 

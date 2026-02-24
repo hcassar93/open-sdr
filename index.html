@@ -897,7 +897,7 @@
             <div class="tabs">
                 <button class="tab active" onclick="switchTab('setup')" id="tab-setup">Setup</button>
                 <button class="tab" onclick="switchTab('businesses')" id="tab-businesses">Businesses</button>
-                <button class="tab" onclick="switchTab('contacts')" id="tab-contacts">Contacts</button>
+                <button class="tab" onclick="switchTab('partners')" id="tab-partners">Partners</button>
             </div>
         </header>
 
@@ -924,12 +924,12 @@
                         <div class="label">Businesses</div>
                     </div>
                     <div class="summary-stat">
-                        <div class="number" id="stat-contacts">0</div>
-                        <div class="label">Contacts</div>
+                        <div class="number" id="stat-partners">0</div>
+                        <div class="label">Partners</div>
                     </div>
                 </div>
                 <div class="summary-grid" id="summary-businesses" style="display: none;"></div>
-                <div class="summary-grid" id="summary-contacts" style="display: none;"></div>
+                <div class="summary-grid" id="summary-partners" style="display: none;"></div>
                 
                 <div id="setup-tab">
                     <div class="setup-grid">
@@ -948,6 +948,10 @@
                         <div class="card">
                             <div class="card-header"><h2>Contact Statuses</h2></div>
                             <div id="setup-contact-statuses"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-header"><h2>Partner Statuses</h2></div>
+                            <div id="setup-partner-statuses"></div>
                         </div>
                         <div class="card">
                             <div class="card-header"><h2>Regions</h2></div>
@@ -981,31 +985,43 @@
                             <div id="business-detail-content"></div>
                         </div>
                     </div>
+                    <div id="businesses-contact-detail-view" class="detail-view">
+                        <div class="card">
+                            <span class="back-link" id="biz-contact-back-link" onclick="closeContactDetail()">← Back to business</span>
+                            <div id="biz-contact-detail-content"></div>
+                        </div>
+                    </div>
                 </div>
                 
-                <div id="contacts-tab" style="display: none;">
-                    <div id="contacts-list-view" class="list-view">
+                <div id="partners-tab" style="display: none;">
+                    <div id="partners-list-view" class="list-view">
                         <div class="card">
                             <div class="card-header">
-                                <h2 id="contacts-title">Contacts</h2>
+                                <h2 id="partners-title">Partners</h2>
                             </div>
-                            <div id="contacts-toolbar"></div>
-                            <div id="contacts-table"></div>
+                            <div id="partners-toolbar"></div>
+                            <div id="partners-table"></div>
                         </div>
                     </div>
-                    <div id="contacts-board-view" class="board-view">
+                    <div id="partners-board-view" class="board-view">
                         <div class="card">
                             <div class="card-header">
-                                <h2 id="contacts-board-title">Contacts</h2>
+                                <h2 id="partners-board-title">Partners</h2>
                             </div>
-                            <div id="contacts-board-toolbar"></div>
-                            <div id="contacts-board" class="board-container"></div>
+                            <div id="partners-board-toolbar"></div>
+                            <div id="partners-board" class="board-container"></div>
                         </div>
                     </div>
-                    <div id="contacts-detail-view" class="detail-view">
+                    <div id="partners-detail-view" class="detail-view">
                         <div class="card">
-                            <span class="back-link" id="contact-back-link" onclick="closeContactDetail()">← Back to contacts</span>
-                            <div id="contact-detail-content"></div>
+                            <span class="back-link" id="partner-back-link" onclick="closePartnerDetail()">← Back to partners</span>
+                            <div id="partner-detail-content"></div>
+                        </div>
+                    </div>
+                    <div id="partners-contact-detail-view" class="detail-view">
+                        <div class="card">
+                            <span class="back-link" id="ptn-contact-back-link" onclick="closeContactDetail()">← Back to partner</span>
+                            <div id="ptn-contact-detail-content"></div>
                         </div>
                     </div>
                 </div>
@@ -1084,17 +1100,20 @@
             regions: [],
             businesses: [],
             contacts: [],
+            partners: [],
             businessStatuses: [],
             contactStatuses: [],
+            partnerStatuses: [],
             product: null,
             personas: [],
             loadedRegions: new Map(),
             selectedRegion: null,
             selectedBusiness: null,
             selectedContact: null,
+            selectedPartner: null,
             activeTab: 'setup',
             businessViewMode: 'list',
-            contactViewMode: 'list',
+            partnerViewMode: 'list',
             businessSearchTerm: '',
             businessStatusFilter: 'all',
             businessPersonaFilter: 'all',
@@ -1102,16 +1121,16 @@
             businessPage: 0,
             businessPageSize: 50,
             filteredBusinesses: [],
-            contactSearchTerm: '',
-            contactStatusFilter: 'all',
-            contactBusinessFilter: 'all',
-            contactSortBy: 'default',
-            contactPage: 0,
-            contactPageSize: 50,
-            filteredContacts: [],
-            navHistory: [], // Track navigation: [{type: 'business'|'contact', id: string}]
+            partnerSearchTerm: '',
+            partnerStatusFilter: 'all',
+            partnerTypeFilter: 'all',
+            partnerSortBy: 'default',
+            partnerPage: 0,
+            partnerPageSize: 50,
+            filteredPartners: [],
+            navHistory: [],
             businessScrollTop: 0,
-            contactScrollTop: 0
+            partnerScrollTop: 0
         };
 
         // URL Query Parameter Sync
@@ -1121,21 +1140,22 @@
                 region: params.get('region'),
                 tab: params.get('tab'),
                 bizView: params.get('bizView'),
-                conView: params.get('conView'),
                 bizSearch: params.get('bizSearch') || '',
                 bizStatus: params.get('bizStatus') || 'all',
                 bizPersona: params.get('bizPersona') || 'all',
                 bizSort: params.get('bizSort') || 'default',
                 bizPage: parseInt(params.get('bizPage')) || 0,
                 bizLimit: parseInt(params.get('bizLimit')) || 50,
-                conSearch: params.get('conSearch') || '',
-                conStatus: params.get('conStatus') || 'all',
-                conBusiness: params.get('conBusiness') || 'all',
-                conSort: params.get('conSort') || 'default',
-                conPage: parseInt(params.get('conPage')) || 0,
-                conLimit: parseInt(params.get('conLimit')) || 50,
+                ptnView: params.get('ptnView'),
+                ptnSearch: params.get('ptnSearch') || '',
+                ptnStatus: params.get('ptnStatus') || 'all',
+                ptnType: params.get('ptnType') || 'all',
+                ptnSort: params.get('ptnSort') || 'default',
+                ptnPage: parseInt(params.get('ptnPage')) || 0,
+                ptnLimit: parseInt(params.get('ptnLimit')) || 50,
                 business: params.get('business'),
-                contact: params.get('contact')
+                contact: params.get('contact'),
+                partner: params.get('partner')
             };
         }
 
@@ -1144,21 +1164,22 @@
             if (state.selectedRegion) params.set('region', state.selectedRegion);
             if (state.activeTab !== 'setup') params.set('tab', state.activeTab);
             if (state.businessViewMode !== 'list') params.set('bizView', state.businessViewMode);
-            if (state.contactViewMode !== 'list') params.set('conView', state.contactViewMode);
             if (state.businessSearchTerm) params.set('bizSearch', state.businessSearchTerm);
             if (state.businessStatusFilter !== 'all') params.set('bizStatus', state.businessStatusFilter);
             if (state.businessPersonaFilter !== 'all') params.set('bizPersona', state.businessPersonaFilter);
             if (state.businessSortBy !== 'default') params.set('bizSort', state.businessSortBy);
             if (state.businessPage > 0) params.set('bizPage', state.businessPage);
             if (state.businessPageSize !== 50) params.set('bizLimit', state.businessPageSize);
-            if (state.contactSearchTerm) params.set('conSearch', state.contactSearchTerm);
-            if (state.contactStatusFilter !== 'all') params.set('conStatus', state.contactStatusFilter);
-            if (state.contactBusinessFilter !== 'all') params.set('conBusiness', state.contactBusinessFilter);
-            if (state.contactSortBy !== 'default') params.set('conSort', state.contactSortBy);
-            if (state.contactPage > 0) params.set('conPage', state.contactPage);
-            if (state.contactPageSize !== 50) params.set('conLimit', state.contactPageSize);
+            if (state.partnerViewMode !== 'list') params.set('ptnView', state.partnerViewMode);
+            if (state.partnerSearchTerm) params.set('ptnSearch', state.partnerSearchTerm);
+            if (state.partnerStatusFilter !== 'all') params.set('ptnStatus', state.partnerStatusFilter);
+            if (state.partnerTypeFilter !== 'all') params.set('ptnType', state.partnerTypeFilter);
+            if (state.partnerSortBy !== 'default') params.set('ptnSort', state.partnerSortBy);
+            if (state.partnerPage > 0) params.set('ptnPage', state.partnerPage);
+            if (state.partnerPageSize !== 50) params.set('ptnLimit', state.partnerPageSize);
             if (state.selectedBusiness) params.set('business', state.selectedBusiness);
             if (state.selectedContact) params.set('contact', state.selectedContact);
+            if (state.selectedPartner) params.set('partner', state.selectedPartner);
             
             var url = params.toString() ? '?' + params.toString() : window.location.pathname;
             if (replace) {
@@ -1172,21 +1193,22 @@
             var p = getUrlParams();
             state.activeTab = p.tab || 'setup';
             state.businessViewMode = p.bizView || 'list';
-            state.contactViewMode = p.conView || 'list';
             state.businessSearchTerm = p.bizSearch;
             state.businessStatusFilter = p.bizStatus;
             state.businessPersonaFilter = p.bizPersona;
             state.businessSortBy = p.bizSort;
             state.businessPage = p.bizPage;
             state.businessPageSize = p.bizLimit;
-            state.contactSearchTerm = p.conSearch;
-            state.contactStatusFilter = p.conStatus;
-            state.contactBusinessFilter = p.conBusiness;
-            state.contactSortBy = p.conSort;
-            state.contactPage = p.conPage;
-            state.contactPageSize = p.conLimit;
+            state.partnerViewMode = p.ptnView || 'list';
+            state.partnerSearchTerm = p.ptnSearch;
+            state.partnerStatusFilter = p.ptnStatus;
+            state.partnerTypeFilter = p.ptnType;
+            state.partnerSortBy = p.ptnSort;
+            state.partnerPage = p.ptnPage;
+            state.partnerPageSize = p.ptnLimit;
             state.selectedBusiness = p.business || null;
             state.selectedContact = p.contact || null;
+            state.selectedPartner = p.partner || null;
             return p.region;
         }
 
@@ -1248,13 +1270,15 @@
                 fetchCSV('business_statuses.csv'),
                 fetchCSV('contact_statuses.csv'),
                 fetchCSV('product.csv'),
-                fetchCSV('personas.csv')
+                fetchCSV('personas.csv'),
+                fetchCSV('partner_statuses.csv')
             ]).then(function(results) {
                 var regions = results[0];
                 var businessStatuses = results[1];
                 var contactStatuses = results[2];
                 var product = results[3];
                 var personas = results[4];
+                var partnerStatuses = results[5];
                 
                 state.regions = regions.map(function(r) {
                     var cached = state.loadedRegions.get(r.id);
@@ -1266,13 +1290,15 @@
                         estimated_targets: r.estimated_targets,
                         status: r.status,
                         businessCount: cached ? cached.businesses.length : null,
-                        contactCount: cached ? cached.contacts.length : null
+                        contactCount: cached ? cached.contacts.length : null,
+                        partnerCount: cached && cached.partners ? cached.partners.length : null
                     };
                 });
                 state.businessStatuses = businessStatuses;
                 state.contactStatuses = contactStatuses;
                 state.product = product.length > 0 ? product[0] : null;
                 state.personas = personas;
+                state.partnerStatuses = partnerStatuses;
                 
                 renderRegions();
                 renderSetup();
@@ -1293,7 +1319,7 @@
 
         function getStatusStyle(statusId, type) {
             type = type || 'business';
-            var statuses = type === 'business' ? state.businessStatuses : state.contactStatuses;
+            var statuses = type === 'business' ? state.businessStatuses : type === 'partner' ? state.partnerStatuses : state.contactStatuses;
             var status = statuses.find(function(s) { 
                 return s.id === statusId || (s.name && s.name.toLowerCase() === (statusId || '').toLowerCase()); 
             });
@@ -1306,7 +1332,9 @@
                 'replied': '#58a6ff', 'interested': '#58a6ff', 'engaged': '#58a6ff',
                 'meeting': '#a371f7', 'meeting_booked': '#a371f7',
                 'qualified': '#7ee787', 'disqualified': '#f88', 'not_interested': '#f88',
-                'bounced': '#f88', 'unresponsive': '#888'
+                'bounced': '#f88', 'unresponsive': '#888',
+                'prospect': '#a5a6ff', 'in_discussion': '#d29922', 'active': '#7ee787',
+                'onboarding': '#58a6ff', 'inactive': '#888', 'churned': '#f88'
             };
             var color = fallbacks[(statusId || '').toLowerCase()] || '#888';
             return 'background: ' + color + '22; color: ' + color;
@@ -1314,7 +1342,7 @@
 
         function getStatusName(statusId, type) {
             type = type || 'business';
-            var statuses = type === 'business' ? state.businessStatuses : state.contactStatuses;
+            var statuses = type === 'business' ? state.businessStatuses : type === 'partner' ? state.partnerStatuses : state.contactStatuses;
             var status = statuses.find(function(s) { return s.id === statusId; });
             return (status && status.name) ? status.name : (statusId || 'Unknown');
         }
@@ -1327,7 +1355,7 @@
                 totalContacts += r.contactCount || 0;
             });
             document.getElementById('stat-businesses').textContent = totalBiz;
-            document.getElementById('stat-contacts').textContent = totalContacts;
+            document.getElementById('stat-partners').textContent = state.partners.length;
             
             // Business status summary
             var bizStatusCounts = {};
@@ -1346,22 +1374,22 @@
             });
             document.getElementById('summary-businesses').innerHTML = bizSummaryHtml;
             
-            // Contact status summary
-            var conStatusCounts = {};
-            state.contactStatuses.forEach(function(s) { conStatusCounts[s.id] = 0; });
-            state.contacts.forEach(function(c) {
-                if (conStatusCounts.hasOwnProperty(c.status)) {
-                    conStatusCounts[c.status]++;
+            // Partner status summary
+            var ptnStatusCounts = {};
+            state.partnerStatuses.forEach(function(s) { ptnStatusCounts[s.id] = 0; });
+            state.partners.forEach(function(p) {
+                if (ptnStatusCounts.hasOwnProperty(p.status)) {
+                    ptnStatusCounts[p.status]++;
                 }
             });
-            var conSummaryHtml = '';
-            state.contactStatuses.forEach(function(s) {
-                conSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
-                    '<div class="number">' + conStatusCounts[s.id] + '</div>' +
+            var ptnSummaryHtml = '';
+            state.partnerStatuses.forEach(function(s) {
+                ptnSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
+                    '<div class="number">' + ptnStatusCounts[s.id] + '</div>' +
                     '<div class="label">' + s.name + '</div>' +
                 '</div>';
             });
-            document.getElementById('summary-contacts').innerHTML = conSummaryHtml;
+            document.getElementById('summary-partners').innerHTML = ptnSummaryHtml;
         }
 
         function renderSetup() {
@@ -1431,6 +1459,23 @@
                 conStatusContainer.innerHTML = '<div class="empty-state">No contact statuses</div>';
             }
             
+            // Partner Statuses
+            var ptnStatusContainer = document.getElementById('setup-partner-statuses');
+            if (state.partnerStatuses.length > 0) {
+                var html = '<div style="padding: 12px;">';
+                state.partnerStatuses.forEach(function(s) {
+                    html += '<div class="status-chip">' +
+                        '<span class="status-dot" style="background: ' + s.color + '"></span>' +
+                        '<span class="status-name">' + s.name + '</span>' +
+                        '<span class="status-order">#' + s.order + '</span>' +
+                    '</div>';
+                });
+                html += '</div>';
+                ptnStatusContainer.innerHTML = html;
+            } else {
+                ptnStatusContainer.innerHTML = '<div class="empty-state">No partner statuses</div>';
+            }
+            
             // Regions
             var regionsContainer = document.getElementById('setup-regions');
             if (state.regions.length > 0) {
@@ -1461,10 +1506,10 @@
             var html = '';
             state.regions.forEach(function(r) {
                 var bizCount = r.businessCount !== null ? r.businessCount : '—';
-                var contactCount = r.contactCount !== null ? r.contactCount : '—';
+                var partnerCount = r.partnerCount !== null ? r.partnerCount : '—';
                 html += '<div class="region-item ' + (state.selectedRegion === r.id ? 'selected' : '') + '" onclick="selectRegion(\'' + r.id + '\')">' +
                     '<div class="region-name">' + r.name + ' <span class="badge priority-' + r.priority + '">P' + r.priority + '</span></div>' +
-                    '<div class="region-stats">' + bizCount + ' businesses · ' + contactCount + ' contacts</div>' +
+                    '<div class="region-stats">' + bizCount + ' businesses · ' + partnerCount + ' partners</div>' +
                 '</div>';
             });
             container.innerHTML = html;
@@ -1474,57 +1519,66 @@
             state.selectedRegion = regionId;
             state.selectedBusiness = null;
             state.selectedContact = null;
+            state.selectedPartner = null;
             if (!skipSync) {
                 state.businessSearchTerm = '';
                 state.businessStatusFilter = 'all';
                 state.businessPersonaFilter = 'all';
                 state.businessPage = 0;
-                state.contactSearchTerm = '';
-                state.contactStatusFilter = 'all';
-                state.contactBusinessFilter = 'all';
-                state.contactPage = 0;
+                state.partnerSearchTerm = '';
+                state.partnerStatusFilter = 'all';
+                state.partnerTypeFilter = 'all';
+                state.partnerPage = 0;
             }
             
             var region = state.regions.find(function(r) { return r.id === regionId; });
             document.getElementById('businesses-title').textContent = 'Businesses — ' + region.name;
-            document.getElementById('contacts-title').textContent = 'Contacts — ' + region.name;
             document.getElementById('businesses-board-title').textContent = 'Businesses — ' + region.name;
-            document.getElementById('contacts-board-title').textContent = 'Contacts — ' + region.name;
+            document.getElementById('partners-title').textContent = 'Partners — ' + region.name;
+            document.getElementById('partners-board-title').textContent = 'Partners — ' + region.name;
             
             var cached = state.loadedRegions.get(regionId);
             if (cached) {
-                finishSelectRegion(region, cached.businesses, cached.contacts, skipSync);
+                finishSelectRegion(region, cached.businesses, cached.contacts, cached.partners, skipSync);
             } else {
                 Promise.all([
                     fetchCSV('regions/' + regionId + '/businesses.csv'),
-                    fetchCSV('regions/' + regionId + '/contacts.csv')
+                    fetchCSV('regions/' + regionId + '/contacts.csv'),
+                    fetchCSV('regions/' + regionId + '/partners.csv')
                 ]).then(function(results) {
                     var businesses = results[0];
                     var contacts = results[1];
-                    state.loadedRegions.set(regionId, { businesses: businesses, contacts: contacts });
-                    finishSelectRegion(region, businesses, contacts, skipSync);
+                    var partners = results[2];
+                    state.loadedRegions.set(regionId, { businesses: businesses, contacts: contacts, partners: partners });
+                    finishSelectRegion(region, businesses, contacts, partners, skipSync);
                 });
             }
         }
 
-        function finishSelectRegion(region, businesses, contacts, skipSync) {
+        function finishSelectRegion(region, businesses, contacts, partners, skipSync) {
             state.businesses = businesses;
             state.contacts = contacts;
+            state.partners = partners;
             state.filteredBusinesses = businesses;
-            state.filteredContacts = contacts;
+            state.filteredPartners = partners;
             region.businessCount = businesses.length;
             region.contactCount = contacts.length;
+            region.partnerCount = partners.length;
             
             // If URL specifies a detail view, open it
             if (state.selectedBusiness && businesses.find(function(b) { return b.id === state.selectedBusiness; })) {
                 state.activeTab = 'businesses';
                 openBusinessDetail(state.selectedBusiness, true);
             } else if (state.selectedContact && contacts.find(function(c) { return c.id === state.selectedContact; })) {
-                state.activeTab = 'contacts';
+                state.activeTab = 'businesses';
                 openContactDetail(state.selectedContact, true);
+            } else if (state.selectedPartner && partners.find(function(p) { return p.id === state.selectedPartner; })) {
+                state.activeTab = 'partners';
+                openPartnerDetail(state.selectedPartner, true);
             } else {
                 state.selectedBusiness = null;
                 state.selectedContact = null;
+                state.selectedPartner = null;
             }
             
             updateViewDisplay();
@@ -1539,28 +1593,29 @@
                     renderBusinessesToolbar();
                     applyBusinessFilters();
                 }
-            } else {
-                if (state.contactViewMode === 'board') {
-                    renderContactsBoardToolbar();
-                    renderContactsBoard();
+            } else if (state.activeTab === 'partners') {
+                if (state.partnerViewMode === 'board') {
+                    renderPartnersBoardToolbar();
+                    renderPartnersBoard();
                 } else {
-                    renderContactsToolbar();
-                    applyContactFilters();
+                    renderPartnersToolbar();
+                    applyPartnerFilters();
                 }
             }
             
             // Update tabs UI
             document.getElementById('tab-setup').className = 'tab' + (state.activeTab === 'setup' ? ' active' : '');
             document.getElementById('tab-businesses').className = 'tab' + (state.activeTab === 'businesses' ? ' active' : '');
-            document.getElementById('tab-contacts').className = 'tab' + (state.activeTab === 'contacts' ? ' active' : '');
+            document.getElementById('tab-partners').className = 'tab' + (state.activeTab === 'partners' ? ' active' : '');
             document.getElementById('setup-tab').style.display = state.activeTab === 'setup' ? 'block' : 'none';
             document.getElementById('businesses-tab').style.display = state.activeTab === 'businesses' ? 'block' : 'none';
-            document.getElementById('contacts-tab').style.display = state.activeTab === 'contacts' ? 'block' : 'none';
-            document.getElementById('sidebar').style.display = state.activeTab === 'setup' ? 'none' : 'flex';
-            document.getElementById('main-grid').style.gridTemplateColumns = state.activeTab === 'setup' ? '1fr' : '260px minmax(0, 1fr)';
+            document.getElementById('partners-tab').style.display = state.activeTab === 'partners' ? 'block' : 'none';
+            var needsSidebar = (state.activeTab === 'businesses' || state.activeTab === 'partners');
+            document.getElementById('sidebar').style.display = needsSidebar ? 'flex' : 'none';
+            document.getElementById('main-grid').style.gridTemplateColumns = needsSidebar ? '260px minmax(0, 1fr)' : '1fr';
             document.getElementById('summary-setup').style.display = state.activeTab === 'setup' ? 'flex' : 'none';
             document.getElementById('summary-businesses').style.display = state.activeTab === 'businesses' ? 'flex' : 'none';
-            document.getElementById('summary-contacts').style.display = state.activeTab === 'contacts' ? 'flex' : 'none';
+            document.getElementById('summary-partners').style.display = state.activeTab === 'partners' ? 'flex' : 'none';
             
             if (!skipSync) syncToUrl(true);
         }
@@ -1569,24 +1624,26 @@
             state.activeTab = tab;
             state.selectedBusiness = null;
             state.selectedContact = null;
+            state.selectedPartner = null;
             document.getElementById('tab-setup').className = 'tab' + (tab === 'setup' ? ' active' : '');
             document.getElementById('tab-businesses').className = 'tab' + (tab === 'businesses' ? ' active' : '');
-            document.getElementById('tab-contacts').className = 'tab' + (tab === 'contacts' ? ' active' : '');
+            document.getElementById('tab-partners').className = 'tab' + (tab === 'partners' ? ' active' : '');
             document.getElementById('setup-tab').style.display = tab === 'setup' ? 'block' : 'none';
             document.getElementById('businesses-tab').style.display = tab === 'businesses' ? 'block' : 'none';
-            document.getElementById('contacts-tab').style.display = tab === 'contacts' ? 'block' : 'none';
-            document.getElementById('sidebar').style.display = tab === 'setup' ? 'none' : 'flex';
-            document.getElementById('main-grid').style.gridTemplateColumns = tab === 'setup' ? '1fr' : '260px minmax(0, 1fr)';
+            document.getElementById('partners-tab').style.display = tab === 'partners' ? 'block' : 'none';
+            var needsSidebar = (tab === 'businesses' || tab === 'partners');
+            document.getElementById('sidebar').style.display = needsSidebar ? 'flex' : 'none';
+            document.getElementById('main-grid').style.gridTemplateColumns = needsSidebar ? '260px minmax(0, 1fr)' : '1fr';
             document.getElementById('summary-setup').style.display = tab === 'setup' ? 'flex' : 'none';
             document.getElementById('summary-businesses').style.display = tab === 'businesses' ? 'flex' : 'none';
-            document.getElementById('summary-contacts').style.display = tab === 'contacts' ? 'flex' : 'none';
+            document.getElementById('summary-partners').style.display = tab === 'partners' ? 'flex' : 'none';
             updateViewDisplay();
             if (tab === 'businesses') {
                 renderBusinessesToolbar();
                 applyBusinessFilters();
-            } else if (tab === 'contacts') {
-                renderContactsToolbar();
-                applyContactFilters();
+            } else if (tab === 'partners') {
+                renderPartnersToolbar();
+                applyPartnerFilters();
             }
             if (!skipSync) syncToUrl();
         }
@@ -1604,70 +1661,75 @@
             syncToUrl();
         }
         
-        function setContactViewMode(mode) {
-            state.contactViewMode = mode;
-            updateViewDisplay();
-            if (mode === 'list') {
-                renderContactsToolbar();
-                applyContactFilters();
-            } else {
-                renderContactsBoardToolbar();
-                renderContactsBoard();
-            }
-            syncToUrl();
-        }
-        
         function updateViewDisplay() {
             // Businesses views
             var bizList = document.getElementById('businesses-list-view');
             var bizBoard = document.getElementById('businesses-board-view');
             var bizDetail = document.getElementById('businesses-detail-view');
+            var bizContactDetail = document.getElementById('businesses-contact-detail-view');
             
-            if (state.selectedBusiness) {
+            if (state.activeTab === 'businesses' && state.selectedContact) {
+                bizList.className = 'list-view hidden';
+                bizBoard.className = 'board-view';
+                bizDetail.className = 'detail-view';
+                bizContactDetail.className = 'detail-view active';
+            } else if (state.selectedBusiness) {
                 bizList.className = 'list-view hidden';
                 bizBoard.className = 'board-view';
                 bizDetail.className = 'detail-view active';
+                bizContactDetail.className = 'detail-view';
             } else if (state.businessViewMode === 'board') {
                 bizList.className = 'list-view hidden';
                 bizBoard.className = 'board-view active';
                 bizDetail.className = 'detail-view';
+                bizContactDetail.className = 'detail-view';
             } else {
                 bizList.className = 'list-view';
                 bizBoard.className = 'board-view';
                 bizDetail.className = 'detail-view';
+                bizContactDetail.className = 'detail-view';
             }
             
-            // Contacts views
-            var conList = document.getElementById('contacts-list-view');
-            var conBoard = document.getElementById('contacts-board-view');
-            var conDetail = document.getElementById('contacts-detail-view');
+            // Partners views
+            var ptnList = document.getElementById('partners-list-view');
+            var ptnBoard = document.getElementById('partners-board-view');
+            var ptnDetail = document.getElementById('partners-detail-view');
+            var ptnContactDetail = document.getElementById('partners-contact-detail-view');
             
-            if (state.selectedContact) {
-                conList.className = 'list-view hidden';
-                conBoard.className = 'board-view';
-                conDetail.className = 'detail-view active';
-            } else if (state.contactViewMode === 'board') {
-                conList.className = 'list-view hidden';
-                conBoard.className = 'board-view active';
-                conDetail.className = 'detail-view';
+            if (state.activeTab === 'partners' && state.selectedContact) {
+                ptnList.className = 'list-view hidden';
+                ptnBoard.className = 'board-view';
+                ptnDetail.className = 'detail-view';
+                ptnContactDetail.className = 'detail-view active';
+            } else if (state.selectedPartner) {
+                ptnList.className = 'list-view hidden';
+                ptnBoard.className = 'board-view';
+                ptnDetail.className = 'detail-view active';
+                ptnContactDetail.className = 'detail-view';
+            } else if (state.partnerViewMode === 'board') {
+                ptnList.className = 'list-view hidden';
+                ptnBoard.className = 'board-view active';
+                ptnDetail.className = 'detail-view';
+                ptnContactDetail.className = 'detail-view';
             } else {
-                conList.className = 'list-view';
-                conBoard.className = 'board-view';
-                conDetail.className = 'detail-view';
+                ptnList.className = 'list-view';
+                ptnBoard.className = 'board-view';
+                ptnDetail.className = 'detail-view';
+                ptnContactDetail.className = 'detail-view';
             }
             
             // Hide summary cards when in detail view
-            var inDetailView = state.selectedBusiness || state.selectedContact;
+            var inDetailView = state.selectedBusiness || state.selectedContact || state.selectedPartner;
             document.getElementById('summary-setup').style.display = state.activeTab === 'setup' ? 'flex' : 'none';
             document.getElementById('summary-businesses').style.display = (state.activeTab === 'businesses' && !inDetailView) ? 'flex' : 'none';
-            document.getElementById('summary-contacts').style.display = (state.activeTab === 'contacts' && !inDetailView) ? 'flex' : 'none';
+            document.getElementById('summary-partners').style.display = (state.activeTab === 'partners' && !inDetailView) ? 'flex' : 'none';
         }
 
         function showListView() {
             if (state.activeTab === 'businesses') {
                 state.businessViewMode = 'list';
-            } else {
-                state.contactViewMode = 'list';
+            } else if (state.activeTab === 'partners') {
+                state.partnerViewMode = 'list';
             }
             updateViewDisplay();
         }
@@ -1954,9 +2016,9 @@
             
             // Update back link text based on navigation history
             var backLink = document.getElementById('business-back-link');
-            if (state.navHistory.length > 0 && state.navHistory[state.navHistory.length - 1].type === 'contact') {
-                var prevContact = state.contacts.find(function(c) { return c.id === state.navHistory[state.navHistory.length - 1].id; });
-                backLink.textContent = '← Back to ' + (prevContact ? prevContact.name : 'contact');
+            if (state.navHistory.length > 0 && state.navHistory[state.navHistory.length - 1].type === 'partner') {
+                var prevPartner = state.partners.find(function(p) { return p.id === state.navHistory[state.navHistory.length - 1].id; });
+                backLink.textContent = '← Back to ' + (prevPartner ? prevPartner.name : 'partner');
             } else {
                 backLink.textContent = '← Back to businesses';
             }
@@ -2000,289 +2062,45 @@
             }
             html += '</div>';
             
+            // Partner association
+            if (business.partner_id) {
+                var partner = state.partners.find(function(p) { return p.id === business.partner_id; });
+                if (partner) {
+                    html += '<div class="detail-section"><h3>Partner</h3>' +
+                        '<div class="related-list">' +
+                        '<div class="related-item" onclick="jumpToPartnerDetail(\'' + partner.id + '\')">' +
+                        '<div class="related-item-header"><div>' +
+                        '<div class="related-item-name">' + partner.name + '</div>' +
+                        '<div class="related-item-subtitle">' + (partner.type || '') + (partner.website ? ' · ' + partner.website : '') + '</div>' +
+                        '</div><span class="badge" style="' + getStatusStyle(partner.status, 'partner') + '">' + getStatusName(partner.status, 'partner') + '</span></div>' +
+                        (partner.description ? '<div class="related-item-notes">' + (partner.description.length > 120 ? partner.description.substring(0, 120) + '...' : partner.description) + '</div>' : '') +
+                        '</div></div></div>';
+                }
+            }
+            
             document.getElementById('business-detail-content').innerHTML = html;
         }
 
-        var contactSearchTimeout;
-        function handleContactSearch(value) {
-            clearTimeout(contactSearchTimeout);
-            contactSearchTimeout = setTimeout(function() {
-                state.contactSearchTerm = value.toLowerCase();
-                state.contactPage = 0;
-                applyContactFilters();
-                syncToUrl(true);
-            }, 150);
-        }
-
-        function setContactStatusFilter(status) {
-            state.contactStatusFilter = status;
-            state.contactPage = 0;
-            applyContactFilters();
-            syncToUrl();
-        }
-
-        function setContactBusinessFilter(businessId) {
-            state.contactBusinessFilter = businessId;
-            state.contactPage = 0;
-            applyContactFilters();
-            syncToUrl();
-        }
-
-        function setContactSort(sort) {
-            state.contactSortBy = sort;
-            state.contactPage = 0;
-            applyContactFilters();
-            syncToUrl();
-        }
-
-        function setContactPageSize(size) {
-            state.contactPageSize = parseInt(size);
-            state.contactPage = 0;
-            renderContactsTable();
-            syncToUrl();
-        }
-
-        function goToContactPage(page) {
-            var maxPage = Math.ceil(state.filteredContacts.length / state.contactPageSize) - 1;
-            state.contactPage = Math.max(0, Math.min(page, Math.max(0, maxPage)));
-            renderContactsTable();
-            syncToUrl();
-        }
-
-        function applyContactFilters() {
-            var filtered = state.contacts.slice();
-            
-            if (state.contactSearchTerm) {
-                filtered = filtered.filter(function(c) {
-                    return (c.name && c.name.toLowerCase().indexOf(state.contactSearchTerm) !== -1) ||
-                        (c.role && c.role.toLowerCase().indexOf(state.contactSearchTerm) !== -1) ||
-                        (c.email && c.email.toLowerCase().indexOf(state.contactSearchTerm) !== -1);
-                });
-            }
-            
-            if (state.contactStatusFilter !== 'all') {
-                filtered = filtered.filter(function(c) { return c.status === state.contactStatusFilter; });
-            }
-            
-            if (state.contactBusinessFilter !== 'all') {
-                filtered = filtered.filter(function(c) { 
-                    return c.business_id === state.contactBusinessFilter || c.target_id === state.contactBusinessFilter; 
-                });
-            }
-            
-            if (state.contactSortBy === 'status') {
-                var order = state.contactStatuses.map(function(s) { return s.id; });
-                filtered.sort(function(a, b) {
-                    var ai = order.indexOf(a.status);
-                    var bi = order.indexOf(b.status);
-                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-                });
-            } else if (state.contactSortBy === 'name') {
-                filtered.sort(function(a, b) { return (a.name || '').localeCompare(b.name || ''); });
-            } else if (state.contactSortBy === 'business') {
-                filtered.sort(function(a, b) {
-                    var aBiz = state.businesses.find(function(x) { return x.id === (a.business_id || a.target_id); });
-                    var bBiz = state.businesses.find(function(x) { return x.id === (b.business_id || b.target_id); });
-                    return ((aBiz && aBiz.name) || '').localeCompare((bBiz && bBiz.name) || '');
-                });
-            }
-            
-            state.filteredContacts = filtered;
-            renderContactsTable();
-        }
-
-        function renderContactsToolbar() {
-            var container = document.getElementById('contacts-toolbar');
-            if (state.contacts.length === 0) {
-                container.innerHTML = '';
-                return;
-            }
-            
-            var statuses = state.contactStatuses.length > 0 ? state.contactStatuses : (function() {
-                var set = {};
-                state.contacts.forEach(function(c) { if (c.status) set[c.status] = true; });
-                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
-            })();
-            
-            var html = '<div class="toolbar"><div class="filter-row">' +
-                '<div class="view-toggle">' +
-                '<button class="view-toggle-btn' + (state.contactViewMode === 'list' ? ' active' : '') + '" onclick="setContactViewMode(\'list\')">☰ List</button>' +
-                '<button class="view-toggle-btn' + (state.contactViewMode === 'board' ? ' active' : '') + '" onclick="setContactViewMode(\'board\')">▤ Board</button>' +
-                '</div>' +
-                '<input type="text" class="search-input" placeholder="Search contacts..." value="' + state.contactSearchTerm + '" oninput="handleContactSearch(this.value)">' +
-                '<span class="filter-label">Status:</span><select class="filter-select" onchange="setContactStatusFilter(this.value)"><option value="all">All</option>';
-            statuses.forEach(function(s) {
-                html += '<option value="' + s.id + '"' + (state.contactStatusFilter === s.id ? ' selected' : '') + '>' + s.name + '</option>';
-            });
-            html += '</select><span class="filter-label">Business:</span><select class="filter-select" onchange="setContactBusinessFilter(this.value)"><option value="all">All</option>';
-            state.businesses.forEach(function(b) {
-                var label = b.name.length > 25 ? b.name.substring(0, 25) + '...' : b.name;
-                html += '<option value="' + b.id + '"' + (state.contactBusinessFilter === b.id ? ' selected' : '') + '>' + label + '</option>';
-            });
-            html += '</select><span class="filter-label">Sort:</span><select class="filter-select" onchange="setContactSort(this.value)">' +
-                '<option value="default">Default</option>' +
-                '<option value="status"' + (state.contactSortBy === 'status' ? ' selected' : '') + '>Status</option>' +
-                '<option value="name"' + (state.contactSortBy === 'name' ? ' selected' : '') + '>Name</option>' +
-                '<option value="business"' + (state.contactSortBy === 'business' ? ' selected' : '') + '>Business</option>' +
-                '</select></div><span class="count-label">' + state.filteredContacts.length + ' contacts</span></div>';
-            
-            container.innerHTML = html;
-        }
-
-        function renderContactsTable() {
-            var container = document.getElementById('contacts-table');
-            if (state.contacts.length === 0) {
-                container.innerHTML = '<div class="empty-state">No contacts yet. Use the agent to find contacts.</div>';
-                return;
-            }
-            
-            var start = state.contactPage * state.contactPageSize;
-            var end = start + state.contactPageSize;
-            var page = state.filteredContacts.slice(start, end);
-            var totalPages = Math.ceil(state.filteredContacts.length / state.contactPageSize);
-            
-            var html = '<table><thead><tr><th>Name</th><th>Role</th><th>Business</th><th>Email</th><th>LinkedIn</th><th>Status</th></tr></thead><tbody>';
-            page.forEach(function(c) {
-                var business = state.businesses.find(function(b) { return b.id === (c.business_id || c.target_id); });
-                html += '<tr class="clickable" onclick="openContactDetail(\'' + c.id + '\')">' +
-                    '<td><strong>' + c.name + '</strong></td>' +
-                    '<td>' + c.role + '</td>' +
-                    '<td>' + (business ? '<span class="link" onclick="event.stopPropagation(); jumpToBusinessDetail(\'' + business.id + '\')">' + business.name + '</span>' : '—') + '</td>' +
-                    '<td>' + (c.email ? '<a class="link" href="mailto:' + c.email + '" onclick="event.stopPropagation()">' + c.email + '</a>' : '—') + '</td>' +
-                    '<td>' + (c.linkedin ? '<a class="link" href="https://' + c.linkedin + '" target="_blank" onclick="event.stopPropagation()">Profile</a>' : '—') + '</td>' +
-                    '<td><span class="badge" style="' + getStatusStyle(c.status, 'contact') + '">' + getStatusName(c.status, 'contact') + '</span></td>' +
-                '</tr>';
-            });
-            
-            html += '</tbody></table><div class="pagination">' +
-                '<button class="btn" onclick="goToContactPage(0)"' + (state.contactPage === 0 ? ' disabled' : '') + '>«</button>' +
-                '<button class="btn" onclick="goToContactPage(' + (state.contactPage - 1) + ')"' + (state.contactPage === 0 ? ' disabled' : '') + '>‹</button>' +
-                '<span class="page-info">Page ' + (state.contactPage + 1) + ' of ' + Math.max(1, totalPages) + '</span>' +
-                '<button class="btn" onclick="goToContactPage(' + (state.contactPage + 1) + ')"' + (state.contactPage >= totalPages - 1 ? ' disabled' : '') + '>›</button>' +
-                '<button class="btn" onclick="goToContactPage(' + (totalPages - 1) + ')"' + (state.contactPage >= totalPages - 1 ? ' disabled' : '') + '>»</button>' +
-                '<select class="page-size-select" onchange="setContactPageSize(this.value)">' +
-                '<option value="25"' + (state.contactPageSize === 25 ? ' selected' : '') + '>25</option>' +
-                '<option value="50"' + (state.contactPageSize === 50 ? ' selected' : '') + '>50</option>' +
-                '<option value="100"' + (state.contactPageSize === 100 ? ' selected' : '') + '>100</option>' +
-                '<option value="250"' + (state.contactPageSize === 250 ? ' selected' : '') + '>250</option>' +
-                '<option value="500"' + (state.contactPageSize === 500 ? ' selected' : '') + '>500</option>' +
-                '<option value="1000"' + (state.contactPageSize === 1000 ? ' selected' : '') + '>1000</option>' +
-                '<option value="2000"' + (state.contactPageSize === 2000 ? ' selected' : '') + '>2000</option>' +
-                '<option value="3000"' + (state.contactPageSize === 3000 ? ' selected' : '') + '>3000</option></select></div>';
-            
-            container.innerHTML = html;
-        }
-
-        function renderContactsBoardToolbar() {
-            var container = document.getElementById('contacts-board-toolbar');
-            if (state.contacts.length === 0) {
-                container.innerHTML = '';
-                return;
-            }
-            
-            var html = '<div class="toolbar"><div class="filter-row">' +
-                '<div class="view-toggle">' +
-                '<button class="view-toggle-btn' + (state.contactViewMode === 'list' ? ' active' : '') + '" onclick="setContactViewMode(\'list\')">☰ List</button>' +
-                '<button class="view-toggle-btn' + (state.contactViewMode === 'board' ? ' active' : '') + '" onclick="setContactViewMode(\'board\')">▤ Board</button>' +
-                '</div>' +
-                '<input type="text" class="search-input" placeholder="Search contacts..." value="' + state.contactSearchTerm + '" oninput="handleContactBoardSearch(this.value)">' +
-                '</div><span class="count-label">' + state.contacts.length + ' contacts</span></div>';
-            
-            container.innerHTML = html;
-        }
-        
-        var contactBoardSearchTimeout;
-        function handleContactBoardSearch(value) {
-            clearTimeout(contactBoardSearchTimeout);
-            contactBoardSearchTimeout = setTimeout(function() {
-                state.contactSearchTerm = value.toLowerCase();
-                renderContactsBoard();
-                syncToUrl(true);
-            }, 150);
-        }
-        
-        function renderContactsBoard() {
-            var container = document.getElementById('contacts-board');
-            if (state.contacts.length === 0) {
-                container.innerHTML = '<div class="board-empty">No contacts yet. Use the agent to find contacts.</div>';
-                return;
-            }
-            
-            // Get statuses
-            var statuses = state.contactStatuses.length > 0 ? state.contactStatuses : (function() {
-                var set = {};
-                state.contacts.forEach(function(c) { if (c.status) set[c.status] = true; });
-                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
-            })();
-            
-            if (!statuses.find(function(s) { return s.id === 'new'; })) {
-                statuses.unshift({ id: 'new', name: 'New' });
-            }
-            
-            // Filter contacts by search
-            var filtered = state.contacts;
-            if (state.contactSearchTerm) {
-                filtered = filtered.filter(function(c) {
-                    return (c.name && c.name.toLowerCase().indexOf(state.contactSearchTerm) !== -1) ||
-                        (c.role && c.role.toLowerCase().indexOf(state.contactSearchTerm) !== -1);
-                });
-            }
-            
-            // Group by status
-            var grouped = {};
-            statuses.forEach(function(s) { grouped[s.id] = []; });
-            filtered.forEach(function(c) {
-                var key = c.status || 'new';
-                if (!grouped[key]) grouped[key] = [];
-                grouped[key].push(c);
-            });
-            
-            var html = '';
-            statuses.forEach(function(s) {
-                var items = grouped[s.id] || [];
-                html += '<div class="board-column">' +
-                    '<div class="board-column-header">' +
-                    '<span class="board-column-title" style="' + getStatusStyle(s.id, 'contact') + '; background: transparent;">' + s.name + '</span>' +
-                    '<span class="board-column-count">' + items.length + '</span>' +
-                    '</div><div class="board-column-body">';
-                
-                if (items.length === 0) {
-                    html += '<div class="board-empty">No items</div>';
-                } else {
-                    items.forEach(function(c) {
-                        var business = state.businesses.find(function(b) { return b.id === (c.business_id || c.target_id); });
-                        html += '<div class="board-card" onclick="openContactDetail(\'' + c.id + '\')">' +
-                            '<div class="board-card-title">' + c.name + '</div>' +
-                            '<div class="board-card-subtitle">' + c.role + '</div>' +
-                            '<div class="board-card-meta">' +
-                            (business ? '<span>🏢 ' + (business.name.length > 18 ? business.name.substring(0,18) + '...' : business.name) + '</span>' : '') +
-                            '</div></div>';
-                    });
-                }
-                html += '</div></div>';
-            });
-            
-            container.innerHTML = html;
-        }
-        
         function openContactDetail(contactId, skipSync) {
-            // Save scroll position before showing detail (only if coming from list)
-            if (!state.selectedContact && !state.selectedBusiness) {
-                state.contactScrollTop = window.scrollY;
-            }
             state.selectedContact = contactId;
             state.selectedBusiness = null;
+            state.selectedPartner = null;
             updateViewDisplay();
             if (!skipSync) syncToUrl();
             window.scrollTo(0, 0);
             
             // Update back link text based on navigation history
-            var backLink = document.getElementById('contact-back-link');
-            if (state.navHistory.length > 0 && state.navHistory[state.navHistory.length - 1].type === 'business') {
-                var prevBusiness = state.businesses.find(function(b) { return b.id === state.navHistory[state.navHistory.length - 1].id; });
-                backLink.textContent = '← Back to ' + (prevBusiness ? prevBusiness.name : 'business');
-            } else {
-                backLink.textContent = '← Back to contacts';
+            var backLinkId = state.activeTab === 'partners' ? 'ptn-contact-back-link' : 'biz-contact-back-link';
+            var backLink = document.getElementById(backLinkId);
+            if (state.navHistory.length > 0) {
+                var prev = state.navHistory[state.navHistory.length - 1];
+                if (prev.type === 'business') {
+                    var prevBiz = state.businesses.find(function(b) { return b.id === prev.id; });
+                    backLink.textContent = '← Back to ' + (prevBiz ? prevBiz.name : 'business');
+                } else if (prev.type === 'partner') {
+                    var prevPartner = state.partners.find(function(p) { return p.id === prev.id; });
+                    backLink.textContent = '← Back to ' + (prevPartner ? prevPartner.name : 'partner');
+                }
             }
             
             var contact = state.contacts.find(function(c) { return c.id === contactId; });
@@ -2313,55 +2131,61 @@
                     '</div></div></div>';
             }
             
-            document.getElementById('contact-detail-content').innerHTML = html;
+            var containerId = state.activeTab === 'partners' ? 'ptn-contact-detail-content' : 'biz-contact-detail-content';
+            document.getElementById(containerId).innerHTML = html;
         }
 
         function closeContactDetail() {
             state.selectedContact = null;
             
-            // Check if we came from a business detail
+            // Navigate back to the originating detail view
             if (state.navHistory.length > 0) {
                 var prev = state.navHistory.pop();
                 if (prev.type === 'business') {
-                    // Switch tab without clearing state to avoid flash
                     state.activeTab = 'businesses';
-                    document.getElementById('tab-setup').className = 'tab';
-                    document.getElementById('tab-businesses').className = 'tab active';
-                    document.getElementById('tab-contacts').className = 'tab';
-                    document.getElementById('setup-tab').style.display = 'none';
-                    document.getElementById('businesses-tab').style.display = 'block';
-                    document.getElementById('contacts-tab').style.display = 'none';
                     openBusinessDetail(prev.id);
+                    return;
+                }
+                if (prev.type === 'partner') {
+                    state.activeTab = 'partners';
+                    openPartnerDetail(prev.id);
                     return;
                 }
             }
             
             updateViewDisplay();
             syncToUrl();
-            if (state.contactViewMode === 'board') {
-                renderContactsBoardToolbar();
-                renderContactsBoard();
-            }
-            // Restore scroll position
-            setTimeout(function() { window.scrollTo(0, state.contactScrollTop); }, 0);
         }
         
         function closeBusinessDetail() {
             state.selectedBusiness = null;
             
-            // Check if we came from a contact detail
+            // Check if we came from a contact or partner detail
             if (state.navHistory.length > 0) {
                 var prev = state.navHistory.pop();
                 if (prev.type === 'contact') {
-                    // Switch tab without clearing state to avoid flash
-                    state.activeTab = 'contacts';
+                    // Go back to the contact detail within its originating tab
+                    state.activeTab = prev.tab || 'businesses';
+                    document.getElementById('tab-setup').className = 'tab';
+                    document.getElementById('tab-businesses').className = 'tab' + (state.activeTab === 'businesses' ? ' active' : '');
+                    document.getElementById('tab-partners').className = 'tab' + (state.activeTab === 'partners' ? ' active' : '');
+                    document.getElementById('setup-tab').style.display = 'none';
+                    document.getElementById('businesses-tab').style.display = state.activeTab === 'businesses' ? 'block' : 'none';
+                    document.getElementById('partners-tab').style.display = state.activeTab === 'partners' ? 'block' : 'none';
+                    openContactDetail(prev.id);
+                    return;
+                }
+                if (prev.type === 'partner') {
+                    state.activeTab = 'partners';
                     document.getElementById('tab-setup').className = 'tab';
                     document.getElementById('tab-businesses').className = 'tab';
-                    document.getElementById('tab-contacts').className = 'tab active';
+                    document.getElementById('tab-partners').className = 'tab active';
                     document.getElementById('setup-tab').style.display = 'none';
                     document.getElementById('businesses-tab').style.display = 'none';
-                    document.getElementById('contacts-tab').style.display = 'block';
-                    openContactDetail(prev.id);
+                    document.getElementById('partners-tab').style.display = 'block';
+                    document.getElementById('sidebar').style.display = 'flex';
+                    document.getElementById('main-grid').style.gridTemplateColumns = '260px minmax(0, 1fr)';
+                    openPartnerDetail(prev.id);
                     return;
                 }
             }
@@ -2379,16 +2203,16 @@
         function jumpToBusinessDetail(businessId) {
             // Track that we came from a contact
             if (state.selectedContact) {
-                state.navHistory.push({ type: 'contact', id: state.selectedContact });
+                state.navHistory.push({ type: 'contact', id: state.selectedContact, tab: state.activeTab });
             }
-            // Switch tab without clearing detail state (avoid flash)
+            // Stay in businesses tab
             state.activeTab = 'businesses';
             document.getElementById('tab-setup').className = 'tab';
             document.getElementById('tab-businesses').className = 'tab active';
-            document.getElementById('tab-contacts').className = 'tab';
+            document.getElementById('tab-partners').className = 'tab';
             document.getElementById('setup-tab').style.display = 'none';
             document.getElementById('businesses-tab').style.display = 'block';
-            document.getElementById('contacts-tab').style.display = 'none';
+            document.getElementById('partners-tab').style.display = 'none';
             openBusinessDetail(businessId);
         }
 
@@ -2397,15 +2221,448 @@
             if (state.selectedBusiness) {
                 state.navHistory.push({ type: 'business', id: state.selectedBusiness });
             }
-            // Switch tab without clearing detail state (avoid flash)
-            state.activeTab = 'contacts';
+            // Stay in businesses tab - show contact detail within it
+            state.activeTab = 'businesses';
+            openContactDetail(contactId);
+        }
+
+        function jumpToContactFromPartner(contactId) {
+            // Track that we came from a partner
+            if (state.selectedPartner) {
+                state.navHistory.push({ type: 'partner', id: state.selectedPartner });
+            }
+            // Stay in partners tab - show contact detail within it
+            state.activeTab = 'partners';
+            openContactDetail(contactId);
+        }
+
+        // ====================================================================
+        // PARTNERS - View Mode, Filtering, Rendering
+        // ====================================================================
+        
+        function setPartnerViewMode(mode) {
+            state.partnerViewMode = mode;
+            updateViewDisplay();
+            if (mode === 'list') {
+                renderPartnersToolbar();
+                applyPartnerFilters();
+            } else {
+                renderPartnersBoardToolbar();
+                renderPartnersBoard();
+            }
+            syncToUrl();
+        }
+
+        var partnerSearchTimeout;
+        function handlePartnerSearch(value) {
+            clearTimeout(partnerSearchTimeout);
+            partnerSearchTimeout = setTimeout(function() {
+                state.partnerSearchTerm = value.toLowerCase();
+                state.partnerPage = 0;
+                applyPartnerFilters();
+                syncToUrl(true);
+            }, 150);
+        }
+
+        function setPartnerStatusFilter(status) {
+            state.partnerStatusFilter = status;
+            state.partnerPage = 0;
+            applyPartnerFilters();
+            syncToUrl();
+        }
+
+        function setPartnerTypeFilter(type) {
+            state.partnerTypeFilter = type;
+            state.partnerPage = 0;
+            applyPartnerFilters();
+            syncToUrl();
+        }
+
+        function setPartnerSort(sort) {
+            state.partnerSortBy = sort;
+            state.partnerPage = 0;
+            applyPartnerFilters();
+            syncToUrl();
+        }
+
+        function setPartnerPageSize(size) {
+            state.partnerPageSize = parseInt(size);
+            state.partnerPage = 0;
+            renderPartnersTable();
+            syncToUrl();
+        }
+
+        function goToPartnerPage(page) {
+            var maxPage = Math.ceil(state.filteredPartners.length / state.partnerPageSize) - 1;
+            state.partnerPage = Math.max(0, Math.min(page, Math.max(0, maxPage)));
+            renderPartnersTable();
+            syncToUrl();
+        }
+
+        function applyPartnerFilters() {
+            var filtered = state.partners.slice();
+            
+            if (state.partnerSearchTerm) {
+                filtered = filtered.filter(function(p) {
+                    return (p.name && p.name.toLowerCase().indexOf(state.partnerSearchTerm) !== -1) ||
+                        (p.type && p.type.toLowerCase().indexOf(state.partnerSearchTerm) !== -1) ||
+                        (p.description && p.description.toLowerCase().indexOf(state.partnerSearchTerm) !== -1) ||
+                        (p.contact_name && p.contact_name.toLowerCase().indexOf(state.partnerSearchTerm) !== -1);
+                });
+            }
+            
+            if (state.partnerStatusFilter !== 'all') {
+                filtered = filtered.filter(function(p) { return p.status === state.partnerStatusFilter; });
+            }
+            
+            if (state.partnerTypeFilter !== 'all') {
+                filtered = filtered.filter(function(p) { return p.type === state.partnerTypeFilter; });
+            }
+            
+            if (state.partnerSortBy === 'status') {
+                var order = state.partnerStatuses.map(function(s) { return s.id; });
+                filtered.sort(function(a, b) {
+                    var ai = order.indexOf(a.status);
+                    var bi = order.indexOf(b.status);
+                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                });
+            } else if (state.partnerSortBy === 'name') {
+                filtered.sort(function(a, b) { return (a.name || '').localeCompare(b.name || ''); });
+            } else if (state.partnerSortBy === 'type') {
+                filtered.sort(function(a, b) { return (a.type || '').localeCompare(b.type || ''); });
+            }
+            
+            state.filteredPartners = filtered;
+            renderPartnersTable();
+        }
+
+        function renderPartnersToolbar() {
+            var container = document.getElementById('partners-toolbar');
+            if (state.partners.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            var typeSet = {};
+            state.partners.forEach(function(p) { if (p.type) typeSet[p.type] = true; });
+            var types = Object.keys(typeSet).sort();
+            
+            var statuses = state.partnerStatuses.length > 0 ? state.partnerStatuses : (function() {
+                var set = {};
+                state.partners.forEach(function(p) { if (p.status) set[p.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+            
+            var html = '<div class="toolbar"><div class="filter-row">' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'list' ? ' active' : '') + '" onclick="setPartnerViewMode(\'list\')">☰ List</button>' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'board' ? ' active' : '') + '" onclick="setPartnerViewMode(\'board\')">▤ Board</button>' +
+                '</div>' +
+                '<input type="text" class="search-input" placeholder="Search partners..." value="' + state.partnerSearchTerm + '" oninput="handlePartnerSearch(this.value)">' +
+                '<span class="filter-label">Status:</span><select class="filter-select" onchange="setPartnerStatusFilter(this.value)"><option value="all">All</option>';
+            statuses.forEach(function(s) {
+                html += '<option value="' + s.id + '"' + (state.partnerStatusFilter === s.id ? ' selected' : '') + '>' + s.name + '</option>';
+            });
+            html += '</select>';
+            
+            if (types.length > 0) {
+                html += '<span class="filter-label">Type:</span><select class="filter-select" onchange="setPartnerTypeFilter(this.value)"><option value="all">All</option>';
+                types.forEach(function(t) {
+                    var label = t.length > 25 ? t.substring(0, 25) + '...' : t;
+                    html += '<option value="' + t + '"' + (state.partnerTypeFilter === t ? ' selected' : '') + '>' + label + '</option>';
+                });
+                html += '</select>';
+            }
+            
+            html += '<span class="filter-label">Sort:</span><select class="filter-select" onchange="setPartnerSort(this.value)">' +
+                '<option value="default">Default</option>' +
+                '<option value="status"' + (state.partnerSortBy === 'status' ? ' selected' : '') + '>Status</option>' +
+                '<option value="name"' + (state.partnerSortBy === 'name' ? ' selected' : '') + '>Name</option>' +
+                '<option value="type"' + (state.partnerSortBy === 'type' ? ' selected' : '') + '>Type</option>' +
+                '</select></div><span class="count-label">' + state.filteredPartners.length + ' partners</span></div>';
+            
+            container.innerHTML = html;
+        }
+
+        function getBusinessCountForPartner(partnerId) {
+            var count = 0;
+            state.businesses.forEach(function(b) {
+                if (b.partner_id === partnerId) count++;
+            });
+            return count;
+        }
+
+        function renderPartnersTable() {
+            var container = document.getElementById('partners-table');
+            if (state.partners.length === 0) {
+                container.innerHTML = '<div class="empty-state">No partners yet. Use the agent to add partners.</div>';
+                return;
+            }
+            
+            var start = state.partnerPage * state.partnerPageSize;
+            var end = start + state.partnerPageSize;
+            var page = state.filteredPartners.slice(start, end);
+            var totalPages = Math.ceil(state.filteredPartners.length / state.partnerPageSize);
+            
+            var html = '<table><thead><tr><th>Name</th><th>Type</th><th>Website</th><th>Contact</th><th>Businesses</th><th>Status</th></tr></thead><tbody>';
+            page.forEach(function(p) {
+                var bizCount = getBusinessCountForPartner(p.id);
+                html += '<tr class="clickable" onclick="openPartnerDetail(\'' + p.id + '\')">' +
+                    '<td><strong>' + p.name + '</strong></td>' +
+                    '<td>' + (p.type || '—') + '</td>' +
+                    '<td>' + (p.website ? '<a class="link" href="https://' + p.website + '" target="_blank" onclick="event.stopPropagation()">' + p.website + '</a>' : '—') + '</td>' +
+                    '<td>' + (p.contact_name || '—') + '</td>' +
+                    '<td>' + bizCount + '</td>' +
+                    '<td><span class="badge" style="' + getStatusStyle(p.status, 'partner') + '">' + getStatusName(p.status, 'partner') + '</span></td>' +
+                '</tr>';
+            });
+            
+            html += '</tbody></table><div class="pagination">' +
+                '<button class="btn" onclick="goToPartnerPage(0)"' + (state.partnerPage === 0 ? ' disabled' : '') + '>«</button>' +
+                '<button class="btn" onclick="goToPartnerPage(' + (state.partnerPage - 1) + ')"' + (state.partnerPage === 0 ? ' disabled' : '') + '>‹</button>' +
+                '<span class="page-info">Page ' + (state.partnerPage + 1) + ' of ' + Math.max(1, totalPages) + '</span>' +
+                '<button class="btn" onclick="goToPartnerPage(' + (state.partnerPage + 1) + ')"' + (state.partnerPage >= totalPages - 1 ? ' disabled' : '') + '>›</button>' +
+                '<button class="btn" onclick="goToPartnerPage(' + (totalPages - 1) + ')"' + (state.partnerPage >= totalPages - 1 ? ' disabled' : '') + '>»</button>' +
+                '<select class="page-size-select" onchange="setPartnerPageSize(this.value)">' +
+                '<option value="25"' + (state.partnerPageSize === 25 ? ' selected' : '') + '>25</option>' +
+                '<option value="50"' + (state.partnerPageSize === 50 ? ' selected' : '') + '>50</option>' +
+                '<option value="100"' + (state.partnerPageSize === 100 ? ' selected' : '') + '>100</option>' +
+                '</select></div>';
+            
+            container.innerHTML = html;
+        }
+
+        function renderPartnersBoardToolbar() {
+            var container = document.getElementById('partners-board-toolbar');
+            if (state.partners.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            var html = '<div class="toolbar"><div class="filter-row">' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'list' ? ' active' : '') + '" onclick="setPartnerViewMode(\'list\')">☰ List</button>' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'board' ? ' active' : '') + '" onclick="setPartnerViewMode(\'board\')">▤ Board</button>' +
+                '</div>' +
+                '<input type="text" class="search-input" placeholder="Search partners..." value="' + state.partnerSearchTerm + '" oninput="handlePartnerBoardSearch(this.value)">' +
+                '</div><span class="count-label">' + state.partners.length + ' partners</span></div>';
+            
+            container.innerHTML = html;
+        }
+        
+        var partnerBoardSearchTimeout;
+        function handlePartnerBoardSearch(value) {
+            clearTimeout(partnerBoardSearchTimeout);
+            partnerBoardSearchTimeout = setTimeout(function() {
+                state.partnerSearchTerm = value.toLowerCase();
+                renderPartnersBoard();
+                syncToUrl(true);
+            }, 150);
+        }
+        
+        function renderPartnersBoard() {
+            var container = document.getElementById('partners-board');
+            if (state.partners.length === 0) {
+                container.innerHTML = '<div class="board-empty">No partners yet. Use the agent to add partners.</div>';
+                return;
+            }
+            
+            var statuses = state.partnerStatuses.length > 0 ? state.partnerStatuses : (function() {
+                var set = {};
+                state.partners.forEach(function(p) { if (p.status) set[p.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+            
+            var filtered = state.partners;
+            if (state.partnerSearchTerm) {
+                filtered = filtered.filter(function(p) {
+                    return (p.name && p.name.toLowerCase().indexOf(state.partnerSearchTerm) !== -1) ||
+                        (p.type && p.type.toLowerCase().indexOf(state.partnerSearchTerm) !== -1);
+                });
+            }
+            
+            var grouped = {};
+            statuses.forEach(function(s) { grouped[s.id] = []; });
+            filtered.forEach(function(p) {
+                var key = p.status || 'prospect';
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(p);
+            });
+            
+            var html = '';
+            statuses.forEach(function(s) {
+                var items = grouped[s.id] || [];
+                html += '<div class="board-column">' +
+                    '<div class="board-column-header">' +
+                    '<span class="board-column-title" style="' + getStatusStyle(s.id, 'partner') + '; background: transparent;">' + s.name + '</span>' +
+                    '<span class="board-column-count">' + items.length + '</span>' +
+                    '</div><div class="board-column-body">';
+                
+                if (items.length === 0) {
+                    html += '<div class="board-empty">No items</div>';
+                } else {
+                    items.forEach(function(p) {
+                        var bizCount = getBusinessCountForPartner(p.id);
+                        html += '<div class="board-card" onclick="openPartnerDetail(\'' + p.id + '\')">' +
+                            '<div class="board-card-title">' + p.name + '</div>' +
+                            '<div class="board-card-subtitle">' + (p.type || '') + '</div>' +
+                            '<div class="board-card-meta">' +
+                            '<span>🏢 ' + bizCount + '</span>' +
+                            (p.website ? '<span>' + (p.website.length > 18 ? p.website.substring(0,18) + '...' : p.website) + '</span>' : '') +
+                            '</div></div>';
+                    });
+                }
+                html += '</div></div>';
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function openPartnerDetail(partnerId, skipSync) {
+            if (!state.selectedPartner) {
+                state.partnerScrollTop = window.scrollY;
+            }
+            state.selectedPartner = partnerId;
+            state.selectedBusiness = null;
+            state.selectedContact = null;
+            updateViewDisplay();
+            if (!skipSync) syncToUrl();
+            window.scrollTo(0, 0);
+            
+            var partner = state.partners.find(function(p) { return p.id === partnerId; });
+            
+            // Find businesses associated with this partner in the current region
+            var associatedBusinesses = [];
+            state.businesses.forEach(function(b) {
+                if (b.partner_id === partnerId) {
+                    associatedBusinesses.push(b);
+                }
+            });
+            
+            var html = '<div class="detail-header"><div>' +
+                '<h2 class="detail-title">' + partner.name + '</h2>' +
+                '<div class="detail-subtitle">' + (partner.type || '') + '</div>' +
+                '<div class="detail-meta"><span class="badge" style="' + getStatusStyle(partner.status, 'partner') + '">' + getStatusName(partner.status, 'partner') + '</span></div>' +
+                '</div></div>';
+            
+            // Contact info
+            html += '<div class="detail-section"><h3>Contact Info</h3><div class="related-item-links" style="margin-bottom: 12px;">';
+            if (partner.website) {
+                html += '<a class="chip-link" href="https://' + partner.website + '" target="_blank"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>' + partner.website + '</a>';
+            }
+            if (partner.contact_email) {
+                html += '<a class="chip-link" href="mailto:' + partner.contact_email + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>' + partner.contact_email + '</a>';
+            }
+            if (partner.contact_phone) {
+                html += '<span class="chip-link"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>' + partner.contact_phone + '</span>';
+            }
+            if (partner.contact_name) {
+                html += '<span class="chip-link">👤 ' + partner.contact_name + '</span>';
+            }
+            html += '</div></div>';
+            
+            if (partner.description) {
+                html += '<div class="detail-section"><h3>Description</h3><p class="detail-description">' + partner.description + '</p></div>';
+            }
+            if (partner.notes) {
+                html += '<div class="detail-section"><h3>Notes</h3><p class="detail-description">' + partner.notes + '</p></div>';
+            }
+            
+            // Associated businesses
+            html += '<div class="detail-section"><h3>Associated Businesses (' + associatedBusinesses.length + ')</h3>';
+            if (associatedBusinesses.length === 0) {
+                html += '<div class="empty-state">No businesses associated with this partner yet.</div>';
+            } else {
+                html += '<div class="related-list">';
+                associatedBusinesses.forEach(function(b) {
+                    html += '<div class="related-item" onclick="jumpToBusinessFromPartner(\'' + b.id + '\')">' +
+                        '<div class="related-item-header"><div>' +
+                        '<div class="related-item-name">' + b.name + '</div>' +
+                        '<div class="related-item-subtitle">' + b.domain + '</div>' +
+                        '</div><span class="badge" style="' + getStatusStyle(b.status) + '">' + getStatusName(b.status) + '</span></div>' +
+                        (b.description ? '<div class="related-item-notes">' + (b.description.length > 120 ? b.description.substring(0, 120) + '...' : b.description) + '</div>' : '') +
+                    '</div>';
+                });
+                html += '</div>';
+            }
+            html += '</div>';
+            
+            // Contacts from associated businesses
+            var partnerContacts = [];
+            associatedBusinesses.forEach(function(b) {
+                state.contacts.forEach(function(c) {
+                    if (c.business_id === b.id || c.target_id === b.id) {
+                        partnerContacts.push({ contact: c, business: b });
+                    }
+                });
+            });
+            
+            html += '<div class="detail-section"><h3>Contacts (' + partnerContacts.length + ')</h3>';
+            if (partnerContacts.length === 0) {
+                html += '<div class="empty-state">No contacts yet for this partner\'s businesses.</div>';
+            } else {
+                html += '<div class="related-list">';
+                partnerContacts.forEach(function(item) {
+                    var c = item.contact;
+                    var b = item.business;
+                    html += '<div class="related-item" onclick="jumpToContactFromPartner(\'' + c.id + '\')">' +
+                        '<div class="related-item-header"><div>' +
+                        '<div class="related-item-name">' + c.name + '</div>' +
+                        '<div class="related-item-subtitle">' + c.role + (b ? ' · ' + b.name : '') + '</div>' +
+                        '</div><span class="badge" style="' + getStatusStyle(c.status, 'contact') + '">' + getStatusName(c.status, 'contact') + '</span></div>' +
+                        '<div class="related-item-links">' +
+                        (c.linkedin ? '<a class="chip-link" href="https://' + c.linkedin + '" target="_blank" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.32 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.79M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>LinkedIn</a>' : '') +
+                        (c.email ? '<a class="chip-link" href="mailto:' + c.email + '" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>Email</a>' : '') +
+                        '</div>' +
+                        ((c.research_notes || c.notes) ? '<div class="related-item-notes">' + (c.research_notes || c.notes) + '</div>' : '') +
+                    '</div>';
+                });
+                html += '</div>';
+            }
+            html += '</div>';
+            
+            document.getElementById('partner-detail-content').innerHTML = html;
+        }
+
+        function closePartnerDetail() {
+            state.selectedPartner = null;
+            updateViewDisplay();
+            syncToUrl();
+            if (state.partnerViewMode === 'board') {
+                renderPartnersBoardToolbar();
+                renderPartnersBoard();
+            }
+            setTimeout(function() { window.scrollTo(0, state.partnerScrollTop); }, 0);
+        }
+
+        function jumpToBusinessFromPartner(businessId) {
+            state.navHistory.push({ type: 'partner', id: state.selectedPartner });
+            state.activeTab = 'businesses';
+            document.getElementById('tab-setup').className = 'tab';
+            document.getElementById('tab-businesses').className = 'tab active';
+            document.getElementById('tab-partners').className = 'tab';
+            document.getElementById('setup-tab').style.display = 'none';
+            document.getElementById('businesses-tab').style.display = 'block';
+            document.getElementById('partners-tab').style.display = 'none';
+            document.getElementById('sidebar').style.display = 'flex';
+            document.getElementById('main-grid').style.gridTemplateColumns = '260px minmax(0, 1fr)';
+            openBusinessDetail(businessId);
+        }
+
+        function jumpToPartnerDetail(partnerId) {
+            if (state.selectedBusiness) {
+                state.navHistory.push({ type: 'business', id: state.selectedBusiness });
+            }
+            state.activeTab = 'partners';
             document.getElementById('tab-setup').className = 'tab';
             document.getElementById('tab-businesses').className = 'tab';
-            document.getElementById('tab-contacts').className = 'tab active';
+            document.getElementById('tab-partners').className = 'tab active';
             document.getElementById('setup-tab').style.display = 'none';
             document.getElementById('businesses-tab').style.display = 'none';
-            document.getElementById('contacts-tab').style.display = 'block';
-            openContactDetail(contactId);
+            document.getElementById('partners-tab').style.display = 'block';
+            document.getElementById('sidebar').style.display = 'flex';
+            document.getElementById('main-grid').style.gridTemplateColumns = '260px minmax(0, 1fr)';
+            openPartnerDetail(partnerId);
         }
 
         loadAll();
@@ -2801,16 +3058,18 @@
                 fetchCSV('business_statuses.csv'),
                 fetchCSV('contact_statuses.csv'),
                 fetchCSV('product.csv'),
-                fetchCSV('personas.csv')
+                fetchCSV('personas.csv'),
+                fetchCSV('partner_statuses.csv')
             ]).then(function(results) {
                 state.regions = results[0].map(function(r) {
                     var cached = state.loadedRegions.get(r.id);
-                    return { id: r.id, name: r.name, definition: r.definition, priority: r.priority, estimated_targets: r.estimated_targets, status: r.status, businessCount: cached ? cached.businesses.length : null, contactCount: cached ? cached.contacts.length : null };
+                    return { id: r.id, name: r.name, definition: r.definition, priority: r.priority, estimated_targets: r.estimated_targets, status: r.status, businessCount: cached ? cached.businesses.length : null, contactCount: cached ? cached.contacts.length : null, partnerCount: cached && cached.partners ? cached.partners.length : null };
                 });
                 state.businessStatuses = results[1];
                 state.contactStatuses = results[2];
                 state.product = results[3].length > 0 ? results[3][0] : null;
                 state.personas = results[4];
+                state.partnerStatuses = results[5];
                 renderRegions();
                 renderSetup();
                 updateSummaryStats();

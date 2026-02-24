@@ -12,6 +12,7 @@ export interface OutboundState {
   regionCount: number;
   targetCount: number;
   contactCount: number;
+  partnerCount: number;
   regions: RegionSummary[];
 }
 
@@ -40,6 +41,7 @@ export class AgentState {
     const product = CSVManager.read(path.join(DATA_DIR, 'product.csv'))[0];
     const personas = CSVManager.read(path.join(DATA_DIR, 'personas.csv'));
     const regionsData = CSVManager.read(path.join(DATA_DIR, 'regions.csv'));
+    let totalPartners = 0;
     
     // Count targets and contacts across all regions
     let totalTargets = 0;
@@ -52,6 +54,7 @@ export class AgentState {
       
       let regionTargets = 0;
       let regionContacts = 0;
+      let regionPartners = 0;
       
       if (fs.existsSync(targetsFile)) {
         const targets = CSVManager.read(targetsFile);
@@ -69,6 +72,13 @@ export class AgentState {
         }
       }
       
+      const partnersFile = path.join(regionDir, 'partners.csv');
+      if (fs.existsSync(partnersFile)) {
+        const partners = CSVManager.read(partnersFile);
+        regionPartners = partners.length;
+        totalPartners += regionPartners;
+      }
+
       regions.push({
         id: region.id,
         name: region.name,
@@ -93,6 +103,7 @@ export class AgentState {
       regionCount: regionsData.length,
       targetCount: totalTargets,
       contactCount: totalContacts,
+      partnerCount: totalPartners,
       regions
     };
   }
@@ -116,7 +127,8 @@ export class AgentState {
       ...state.regions.map(r => `  - ${r.name}: ${r.targetCount} targets, ${r.contactCount} contacts`),
       '',
       `Total Targets: ${state.targetCount}`,
-      `Total Contacts: ${state.contactCount}`
+      `Total Contacts: ${state.contactCount}`,
+      `Total Partners: ${state.partnerCount}`
     ];
 
     return lines.join('\n');
