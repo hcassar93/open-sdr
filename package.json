@@ -1,6 +1,6 @@
 {
   "name": "open-sdr",
-  "version": "1.0.0",
+  "version": "0.0.01",
   "type": "module",
   "description": "Open Source Sales Development Representative Agent",
   "main": "dist/index.js",

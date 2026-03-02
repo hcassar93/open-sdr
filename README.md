@@ -1,6 +1,10 @@
 # Open SDR
 
-An agentic Sales Development Representative that helps you build and run ongoing outbound prospecting. Uses CSVs as state and Git as history.
+v0.01
+
+An agentic Sales Development Representative that works with you to build enriched lists for outbound prospecting, manage pipeline, or pair with channel partners. Runs entirely locally for data security. Uses CSVs as state and Git as history.
+
+Designed to be operated by a professional — not to produce AI outbound slop. The agent handles the grunt work so you can focus on the go-to-market experience.
 
 ## Philosophy
 
