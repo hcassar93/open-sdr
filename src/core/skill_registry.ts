@@ -92,7 +92,7 @@ export const SKILL_REGISTRY: SkillCategory[] = [
   {
     id: 'personas',
     name: 'Personas',
-    description: 'Define who you\'re targeting (buyer personas)',
+    description: 'Define who you\'re targeting (business buyer personas and partner personas)',
     skills: [
       {
         id: 'addPersona',
@@ -117,6 +117,29 @@ export const SKILL_REGISTRY: SkillCategory[] = [
         phase: 'any',
         parameters: [],
         returns: 'Array of persona objects'
+      },
+      {
+        id: 'addPartnerPersona',
+        name: 'Add Partner Persona',
+        description: 'Add a partner-side persona (e.g., Agency Owner, Partnerships Lead) separate from business buyer personas.',
+        phase: 'personas',
+        parameters: [
+          { name: 'title', type: 'string', required: true, description: 'Role title (e.g., "Agency Owner")' },
+          { name: 'description', type: 'string', required: true, description: 'Who they are and what they own in partner motions' },
+          { name: 'painPoints', type: 'string', required: false, description: 'Partnership problems they face' },
+          { name: 'goals', type: 'string', required: false, description: 'Partnership outcomes they want' },
+          { name: 'objections', type: 'string', required: false, description: 'Common objections or concerns' },
+          { name: 'triggers', type: 'string', required: false, description: 'Events that trigger partnership urgency' }
+        ],
+        returns: 'Partner persona ID (string)'
+      },
+      {
+        id: 'getPartnerPersonas',
+        name: 'Get Partner Personas',
+        description: 'Returns all defined partner personas.',
+        phase: 'any',
+        parameters: [],
+        returns: 'Array of partner persona objects'
       }
     ]
   },
@@ -243,6 +266,7 @@ export const SKILL_REGISTRY: SkillCategory[] = [
           { name: 'name', type: 'string', required: true, description: 'Partner name' },
           { name: 'type', type: 'string', required: true, description: 'Partner type (e.g., "Accounting Software", "Payment Processing", "Franchise Network")' },
           { name: 'description', type: 'string', required: true, description: 'What the partner does / how they relate' },
+          { name: 'personaFit', type: 'string', required: false, description: 'Partner persona/profile fit (e.g., "Agency Owner", "Head of Partnerships")' },
           { name: 'website', type: 'string', required: false, description: 'Partner website' },
           { name: 'contactName', type: 'string', required: false, description: 'Primary contact name' },
           { name: 'contactEmail', type: 'string', required: false, description: 'Primary contact email' },
@@ -284,6 +308,27 @@ export const SKILL_REGISTRY: SkillCategory[] = [
           { name: 'updates', type: 'object', required: true, description: 'Fields to update' }
         ],
         returns: 'boolean (success)'
+      },
+      {
+        id: 'addPartnerContactStatus',
+        name: 'Add Partner Contact Status',
+        description: 'Add a workflow status for partner-linked contacts (separate from business contact statuses).',
+        phase: 'any',
+        parameters: [
+          { name: 'name', type: 'string', required: true, description: 'Status name (e.g., "Partner Contacted")' },
+          { name: 'description', type: 'string', required: false, description: 'What this stage means' },
+          { name: 'color', type: 'string', required: true, description: 'Color hex code' },
+          { name: 'order', type: 'number', required: false, description: 'Display order in funnel' }
+        ],
+        returns: 'Partner contact status ID (string)'
+      },
+      {
+        id: 'getPartnerContactStatuses',
+        name: 'Get Partner Contact Statuses',
+        description: 'List all partner-contact statuses.',
+        phase: 'any',
+        parameters: [],
+        returns: 'Array of partner-contact status objects'
       }
     ]
   },

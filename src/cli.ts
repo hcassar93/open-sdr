@@ -238,7 +238,13 @@ async function resetData() {
   // Clear main CSVs (write header only)
   fs.writeFileSync(path.join(dataDir, 'product.csv'), 'id,name,description,value_prop,differentiator,pricing_model,created_at\n');
   fs.writeFileSync(path.join(dataDir, 'personas.csv'), 'id,title,description,pain_points,goals,objections,triggers,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'partner_personas.csv'), 'id,title,description,pain_points,goals,objections,triggers,created_at\n');
   fs.writeFileSync(path.join(dataDir, 'regions.csv'), 'id,name,definition,priority,estimated_targets,status,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'partners.csv'), 'id,name,type,description,persona_fit,website,contact_name,contact_email,contact_phone,notes,status,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'business_statuses.csv'), 'id,name,description,color,order,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'contact_statuses.csv'), 'id,name,description,color,order,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'partner_statuses.csv'), 'id,name,description,color,order,created_at\n');
+  fs.writeFileSync(path.join(dataDir, 'partner_contact_statuses.csv'), 'id,name,description,color,order,created_at\n');
   
   spinner.succeed('All data cleared.');
   console.log(chalk.green('\nReady to start fresh. Run `npm run dev -- start` to begin.\n'));

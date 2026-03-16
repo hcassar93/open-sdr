@@ -19,3 +19,4 @@ logs/
 # Build output
 dist/
 data/
+data_backups/

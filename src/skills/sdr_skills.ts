@@ -25,6 +25,15 @@ export interface Persona {
   triggers?: string;
 }
 
+export interface PartnerPersona {
+  title: string;
+  description: string;
+  painPoints?: string;
+  goals?: string;
+  objections?: string;
+  triggers?: string;
+}
+
 export interface Region {
   name: string;
   definition?: string;
@@ -41,7 +50,8 @@ export interface Business {
 }
 
 export interface Contact {
-  businessId: string;
+  businessId?: string;
+  partnerId?: string;
   name: string;
   role: string;
   linkedin?: string;
@@ -54,6 +64,7 @@ export interface Partner {
   name: string;
   type: string;
   description: string;
+  personaFit?: string;
   website?: string;
   contactName?: string;
   contactEmail?: string;
@@ -74,10 +85,12 @@ export interface Status {
 // Data model:
 // - product.csv: What you're selling
 // - personas.csv: Who you're targeting (buyer personas)
+// - partner_personas.csv: Who you're targeting on the partner side
 // - regions.csv: Market segments (kept small for git limits)
 // - business_statuses.csv: Workflow stages for businesses
 // - contact_statuses.csv: Workflow stages for contacts
 // - partner_statuses.csv: Workflow stages for partners
+// - partner_contact_statuses.csv: Workflow stages for partner-linked contacts
 // - regions/{region_id}/businesses.csv: Companies in that region
 // - regions/{region_id}/contacts.csv: People at companies in that region
 // - regions/{region_id}/partners.csv: Partners in that region
@@ -165,6 +178,56 @@ export class SDRSkillSet {
    */
   static updatePersona(personaId: string, updates: Partial<Persona>): boolean {
     const file = path.join(DATA_DIR, 'personas.csv');
+    const updateData: any = {};
+    if (updates.title) updateData.title = updates.title;
+    if (updates.description) updateData.description = updates.description;
+    if (updates.painPoints) updateData.pain_points = updates.painPoints;
+    if (updates.goals) updateData.goals = updates.goals;
+    if (updates.objections) updateData.objections = updates.objections;
+    if (updates.triggers) updateData.triggers = updates.triggers;
+    return CSVManager.update(file, 'id', personaId, updateData);
+  }
+
+  // --------------------------------------------------------------------------
+  // PARTNER PERSONAS (Who you're targeting for partnerships)
+  // --------------------------------------------------------------------------
+
+  /**
+   * Add a partner persona - who you're targeting for partnership motions.
+   */
+  static addPartnerPersona(persona: PartnerPersona): string {
+    const file = path.join(DATA_DIR, 'partner_personas.csv');
+    const id = 'partner_persona_' + Date.now().toString();
+
+    const record = {
+      id,
+      title: persona.title,
+      description: persona.description,
+      pain_points: persona.painPoints || '',
+      goals: persona.goals || '',
+      objections: persona.objections || '',
+      triggers: persona.triggers || '',
+      created_at: new Date().toISOString()
+    };
+
+    CSVManager.append(file, record);
+    console.log(`✅ Partner persona added: ${persona.title}`);
+    return id;
+  }
+
+  /**
+   * Get all partner personas
+   */
+  static getPartnerPersonas(): any[] {
+    const file = path.join(DATA_DIR, 'partner_personas.csv');
+    return CSVManager.read(file);
+  }
+
+  /**
+   * Update a partner persona
+   */
+  static updatePartnerPersona(personaId: string, updates: Partial<PartnerPersona>): boolean {
+    const file = path.join(DATA_DIR, 'partner_personas.csv');
     const updateData: any = {};
     if (updates.title) updateData.title = updates.title;
     if (updates.description) updateData.description = updates.description;
@@ -307,7 +370,8 @@ export class SDRSkillSet {
     
     const record = {
       id,
-      business_id: contact.businessId,
+      business_id: contact.businessId || '',
+      partner_id: contact.partnerId || '',
       region_id: regionId,
       name: contact.name,
       role: contact.role,
@@ -315,7 +379,7 @@ export class SDRSkillSet {
       email: contact.email || '',
       notes: contact.notes || '',
       research_notes: contact.researchNotes || '',
-      status: 'identified',
+      status: contact.partnerId ? 'partner_identified' : 'identified',
       created_at: new Date().toISOString()
     };
     
@@ -341,6 +405,14 @@ export class SDRSkillSet {
   }
 
   /**
+   * Get contacts for a specific partner
+   */
+  static getContactsForPartner(regionId: string, partnerId: string): any[] {
+    const contacts = this.getContacts(regionId);
+    return contacts.filter(c => c.partner_id === partnerId);
+  }
+
+  /**
    * Update a contact
    */
   static updateContact(regionId: string, contactId: string, updates: Partial<Contact & { status: string }>): boolean {
@@ -353,6 +425,10 @@ export class SDRSkillSet {
     if (updates.businessId !== undefined) {
       updateData.business_id = updates.businessId;
       delete updateData.businessId;
+    }
+    if (updates.partnerId !== undefined) {
+      updateData.partner_id = updates.partnerId;
+      delete updateData.partnerId;
     }
     return CSVManager.update(file, 'id', contactId, updateData);
   }
@@ -386,6 +462,7 @@ export class SDRSkillSet {
       name: partner.name,
       type: partner.type,
       description: partner.description,
+      persona_fit: partner.personaFit || '',
       website: partner.website || '',
       contact_name: partner.contactName || '',
       contact_email: partner.contactEmail || '',
@@ -422,6 +499,10 @@ export class SDRSkillSet {
   static updatePartner(regionId: string, partnerId: string, updates: Partial<Partner & { status: string }>): boolean {
     const file = path.join(DATA_DIR, 'regions', regionId, 'partners.csv');
     const updateData: any = { ...updates };
+    if (updates.personaFit !== undefined) {
+      updateData.persona_fit = updates.personaFit;
+      delete updateData.personaFit;
+    }
     if (updates.contactName !== undefined) {
       updateData.contact_name = updates.contactName;
       delete updateData.contactName;
@@ -609,9 +690,62 @@ export class SDRSkillSet {
   }
 
   /**
+   * Add a partner-contact status. Statuses define stages for contacts tied to partners.
+   */
+  static addPartnerContactStatus(status: Status): string {
+    const file = path.join(DATA_DIR, 'partner_contact_statuses.csv');
+    const existing = CSVManager.read(file);
+    const id = status.name.toLowerCase().replace(/\s+/g, '_');
+
+    if (existing.some(s => s.id === id)) {
+      console.log(`⚠️ Status "${status.name}" already exists`);
+      return id;
+    }
+
+    const maxOrder = existing.reduce((max, s) => Math.max(max, parseInt(s.order) || 0), 0);
+
+    const record = {
+      id,
+      name: status.name,
+      description: status.description || '',
+      color: status.color,
+      order: status.order ?? maxOrder + 1,
+      created_at: new Date().toISOString()
+    };
+
+    CSVManager.append(file, record);
+    console.log(`✅ Partner contact status added: ${status.name}`);
+    return id;
+  }
+
+  /**
+   * Get all partner-contact statuses (ordered by their position)
+   */
+  static getPartnerContactStatuses(): any[] {
+    const file = path.join(DATA_DIR, 'partner_contact_statuses.csv');
+    return CSVManager.read(file).sort((a, b) => (parseInt(a.order) || 0) - (parseInt(b.order) || 0));
+  }
+
+  /**
+   * Update a partner-contact status
+   */
+  static updatePartnerContactStatus(statusId: string, updates: Partial<Status>): boolean {
+    const file = path.join(DATA_DIR, 'partner_contact_statuses.csv');
+    return CSVManager.update(file, 'id', statusId, updates);
+  }
+
+  /**
+   * Remove a partner-contact status
+   */
+  static removePartnerContactStatus(statusId: string): boolean {
+    const file = path.join(DATA_DIR, 'partner_contact_statuses.csv');
+    return CSVManager.delete(file, 'id', statusId);
+  }
+
+  /**
    * Suggest default statuses for a new setup.
    */
-  static suggestDefaultStatuses(): { businessStatuses: Status[], contactStatuses: Status[] } {
+  static suggestDefaultStatuses(): { businessStatuses: Status[], contactStatuses: Status[], partnerStatuses: Status[], partnerContactStatuses: Status[] } {
     return {
       businessStatuses: [
         { name: 'New', description: 'Business identified but not yet researched', color: '#a5a6ff', order: 1 },
@@ -635,6 +769,22 @@ export class SDRSkillSet {
         { name: 'Not Interested', description: 'Declined or asked to stop contact', color: '#f88', order: 9 },
         { name: 'Bounced', description: 'Email bounced or invalid contact', color: '#f88', order: 10 },
         { name: 'Unresponsive', description: 'No response after sequence complete', color: '#888', order: 11 }
+      ],
+      partnerStatuses: [
+        { name: 'Prospect', description: 'Potential partner identified', color: '#a5a6ff', order: 1 },
+        { name: 'In Discussion', description: 'Active conversations about partnership', color: '#d29922', order: 2 },
+        { name: 'Active', description: 'Partnership is live and operational', color: '#7ee787', order: 3 },
+        { name: 'Onboarding', description: 'Partner is being onboarded', color: '#58a6ff', order: 4 },
+        { name: 'Inactive', description: 'Partnership paused or dormant', color: '#888', order: 5 },
+        { name: 'Churned', description: 'Partnership ended', color: '#f88', order: 6 }
+      ],
+      partnerContactStatuses: [
+        { name: 'Partner Identified', description: 'Partner-side contact identified', color: '#a5a6ff', order: 1 },
+        { name: 'Partner Researched', description: 'Partner-side contact research complete', color: '#7ee787', order: 2 },
+        { name: 'Partner Contacted', description: 'Initial outreach sent to partner contact', color: '#d29922', order: 3 },
+        { name: 'Partner Replied', description: 'Partner contact responded', color: '#58a6ff', order: 4 },
+        { name: 'Partner Meeting Booked', description: 'Meeting scheduled with partner contact', color: '#a371f7', order: 5 },
+        { name: 'Partner Unresponsive', description: 'No response from partner contact after sequence', color: '#888', order: 6 }
       ]
     };
   }
