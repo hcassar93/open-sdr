@@ -47,6 +47,59 @@ npm run dev -- start
 3. Start chatting — the agent drives the process interactively
 4. Run `npm run dev -- portal` to visualize progress
 
+### Playwright CLI With A Chrome Profile
+
+If you want Playwright CLI or an agent to use a specific local Chrome profile, store the real path in `.env.local`. That file is ignored by git in this repo.
+
+Example `.env.local`:
+
+```bash
+OPEN_SDR_CHROME_PROFILE_PATH="/Users/hayden/Library/Application Support/Google/Chrome/Profile 1"
+OPEN_SDR_CHROME_USER_DATA_DIR="/Users/hayden/Library/Application Support/Google/Chrome"
+OPEN_SDR_CHROME_PROFILE_DIR="Profile 1"
+```
+
+If you need to derive those values manually, open the target Chrome profile and check `chrome://version`.
+
+1. Copy the `Profile Path` value.
+2. Use the parent folder as `OPEN_SDR_CHROME_USER_DATA_DIR`.
+3. Use the last path segment as `OPEN_SDR_CHROME_PROFILE_DIR`.
+
+Example:
+
+```text
+/Users/you/Library/Application Support/Google/Chrome/Profile 1
+```
+
+From that path:
+
+- the user data dir is `/Users/you/Library/Application Support/Google/Chrome`
+- the profile directory is `Profile 1`
+
+Before running Playwright CLI from your shell, load the local env file:
+
+```bash
+set -a
+source .env.local
+set +a
+```
+
+For Playwright CLI, the important part is the user data dir:
+
+```bash
+npx playwright codegen --user-data-dir="$OPEN_SDR_CHROME_USER_DATA_DIR" https://example.com
+```
+
+If you need a specific profile inside that directory, launch Chrome yourself with that profile first:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+	--user-data-dir="$OPEN_SDR_CHROME_USER_DATA_DIR" \
+	--profile-directory="$OPEN_SDR_CHROME_PROFILE_DIR"
+```
+
+Then use Playwright against that browser session or the same user data directory. An agent can also reference the same values from `.env.local` instead of storing your real Chrome path in git.
+
 ### CLI Commands
 
 These commands can be run by you or by the agent:
