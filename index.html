@@ -1163,7 +1163,15 @@
             selectedContact: null,
             selectedPartner: null,
             activeTab: 'setup',
+            businessFocus: 'business',
             businessViewMode: 'list',
+            businessContactSearchTerm: '',
+            businessContactStatusFilter: 'all',
+            businessContactSortBy: 'default',
+            businessContactPage: 0,
+            businessContactPageSize: 50,
+            filteredBusinessContacts: [],
+            partnerFocus: 'partner',
             partnerViewMode: 'list',
             businessSearchTerm: '',
             businessStatusFilter: 'all',
@@ -1180,6 +1188,12 @@
             partnerPage: 0,
             partnerPageSize: 50,
             filteredPartners: [],
+            partnerContactSearchTerm: '',
+            partnerContactStatusFilter: 'all',
+            partnerContactSortBy: 'default',
+            partnerContactPage: 0,
+            partnerContactPageSize: 50,
+            filteredPartnerContacts: [],
             navHistory: [],
             businessScrollTop: 0,
             partnerScrollTop: 0
@@ -1191,6 +1205,7 @@
             return {
                 region: params.get('region'),
                 tab: params.get('tab'),
+                bizFocus: params.get('bizFocus'),
                 bizView: params.get('bizView'),
                 bizSearch: params.get('bizSearch') || '',
                 bizStatus: params.get('bizStatus') || 'all',
@@ -1198,6 +1213,7 @@
                 bizSort: params.get('bizSort') || 'default',
                 bizPage: parseInt(params.get('bizPage')) || 0,
                 bizLimit: parseInt(params.get('bizLimit')) || 50,
+                ptnFocus: params.get('ptnFocus'),
                 ptnView: params.get('ptnView'),
                 ptnSearch: params.get('ptnSearch') || '',
                 ptnStatus: params.get('ptnStatus') || 'all',
@@ -1216,6 +1232,7 @@
             var params = new URLSearchParams();
             if (state.selectedRegion) params.set('region', state.selectedRegion);
             if (state.activeTab !== 'setup') params.set('tab', state.activeTab);
+            if (state.businessFocus !== 'business') params.set('bizFocus', state.businessFocus);
             if (state.businessViewMode !== 'list') params.set('bizView', state.businessViewMode);
             if (state.businessSearchTerm) params.set('bizSearch', state.businessSearchTerm);
             if (state.businessStatusFilter !== 'all') params.set('bizStatus', state.businessStatusFilter);
@@ -1223,6 +1240,7 @@
             if (state.businessSortBy !== 'default') params.set('bizSort', state.businessSortBy);
             if (state.businessPage > 0) params.set('bizPage', state.businessPage);
             if (state.businessPageSize !== 50) params.set('bizLimit', state.businessPageSize);
+            if (state.partnerFocus !== 'partner') params.set('ptnFocus', state.partnerFocus);
             if (state.partnerViewMode !== 'list') params.set('ptnView', state.partnerViewMode);
             if (state.partnerSearchTerm) params.set('ptnSearch', state.partnerSearchTerm);
             if (state.partnerStatusFilter !== 'all') params.set('ptnStatus', state.partnerStatusFilter);
@@ -1246,6 +1264,7 @@
         function applyUrlState() {
             var p = getUrlParams();
             state.activeTab = p.tab || 'setup';
+            state.businessFocus = p.bizFocus || 'business';
             state.businessViewMode = p.bizView || 'list';
             state.businessSearchTerm = p.bizSearch;
             state.businessStatusFilter = p.bizStatus;
@@ -1253,6 +1272,7 @@
             state.businessSortBy = p.bizSort;
             state.businessPage = p.bizPage;
             state.businessPageSize = p.bizLimit;
+            state.partnerFocus = p.ptnFocus || 'partner';
             state.partnerViewMode = p.ptnView || 'list';
             state.partnerSearchTerm = p.ptnSearch;
             state.partnerStatusFilter = p.ptnStatus;
@@ -1423,6 +1443,64 @@
             return (status && status.name) ? status.name : (statusId || 'Unknown');
         }
 
+        function getCurrentRegionLabel() {
+            if (!state.selectedRegion || state.selectedRegion === 'all') return 'All Regions';
+            var region = state.regions.find(function(r) { return r.id === state.selectedRegion; });
+            return region ? region.name : 'All Regions';
+        }
+
+        function updateViewTitles() {
+            var regionLabel = getCurrentRegionLabel();
+            var businessBase = state.businessFocus === 'contact' ? 'Business Contacts' : 'Businesses';
+            var partnerBase = state.partnerFocus === 'contact' ? 'Partner Contacts' : 'Partners';
+            document.getElementById('businesses-title').textContent = businessBase + ' — ' + regionLabel;
+            document.getElementById('businesses-board-title').textContent = businessBase + ' — ' + regionLabel;
+            document.getElementById('partners-title').textContent = partnerBase + ' — ' + regionLabel;
+            document.getElementById('partners-board-title').textContent = partnerBase + ' — ' + regionLabel;
+        }
+
+        function getBusinessContactItems() {
+            var businessesById = {};
+            state.businesses.forEach(function(b) { businessesById[b.id] = b; });
+            return state.contacts
+                .filter(function(c) {
+                    var businessId = c.business_id || c.target_id;
+                    return businessId && businessesById[businessId];
+                })
+                .map(function(c) {
+                    var businessId = c.business_id || c.target_id;
+                    return {
+                        contact: c,
+                        business: businessesById[businessId]
+                    };
+                });
+        }
+
+        function getPartnerContactItems() {
+            var businessesById = {};
+            var partnersById = {};
+            var seen = {};
+            var items = [];
+
+            state.businesses.forEach(function(b) { businessesById[b.id] = b; });
+            state.partners.forEach(function(p) { partnersById[p.id] = p; });
+
+            state.contacts.forEach(function(c) {
+                var businessId = c.business_id || c.target_id;
+                var business = businessId ? businessesById[businessId] : null;
+                var partner = c.partner_id ? partnersById[c.partner_id] : (business && business.partner_id ? partnersById[business.partner_id] : null);
+                if (!partner || seen[c.id]) return;
+                seen[c.id] = true;
+                items.push({
+                    contact: c,
+                    business: business,
+                    partner: partner
+                });
+            });
+
+            return items;
+        }
+
         function updateSummaryStats() {
             document.getElementById('stat-regions').textContent = state.regions.length;
             var totalBiz = 0, totalContacts = 0;
@@ -1433,16 +1511,31 @@
             document.getElementById('stat-businesses').textContent = totalBiz;
             document.getElementById('stat-partners').textContent = state.partners.length;
             
-            // Business status summary
+            // Business or business-contact summary
+            var bizStatuses = state.businessFocus === 'contact'
+                ? (state.contactStatuses.length > 0 ? state.contactStatuses : (function() {
+                    var set = {};
+                    getBusinessContactItems().forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                    return Object.keys(set).map(function(s) { return { id: s, name: s, color: '#888' }; });
+                })())
+                : state.businessStatuses;
             var bizStatusCounts = {};
-            state.businessStatuses.forEach(function(s) { bizStatusCounts[s.id] = 0; });
-            state.businesses.forEach(function(b) {
-                if (bizStatusCounts.hasOwnProperty(b.status)) {
-                    bizStatusCounts[b.status]++;
-                }
-            });
+            bizStatuses.forEach(function(s) { bizStatusCounts[s.id] = 0; });
+            if (state.businessFocus === 'contact') {
+                getBusinessContactItems().forEach(function(item) {
+                    if (bizStatusCounts.hasOwnProperty(item.contact.status)) {
+                        bizStatusCounts[item.contact.status]++;
+                    }
+                });
+            } else {
+                state.businesses.forEach(function(b) {
+                    if (bizStatusCounts.hasOwnProperty(b.status)) {
+                        bizStatusCounts[b.status]++;
+                    }
+                });
+            }
             var bizSummaryHtml = '';
-            state.businessStatuses.forEach(function(s) {
+            bizStatuses.forEach(function(s) {
                 bizSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
                     '<div class="number">' + bizStatusCounts[s.id] + '</div>' +
                     '<div class="label">' + s.name + '</div>' +
@@ -1450,16 +1543,31 @@
             });
             document.getElementById('summary-businesses').innerHTML = bizSummaryHtml;
             
-            // Partner status summary
+            // Partner or partner-contact summary
+            var partnerStatuses = state.partnerFocus === 'contact'
+                ? (state.partnerContactStatuses.length > 0 ? state.partnerContactStatuses : (function() {
+                    var set = {};
+                    getPartnerContactItems().forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                    return Object.keys(set).map(function(s) { return { id: s, name: s, color: '#888' }; });
+                })())
+                : state.partnerStatuses;
             var ptnStatusCounts = {};
-            state.partnerStatuses.forEach(function(s) { ptnStatusCounts[s.id] = 0; });
-            state.partners.forEach(function(p) {
-                if (ptnStatusCounts.hasOwnProperty(p.status)) {
-                    ptnStatusCounts[p.status]++;
-                }
-            });
+            partnerStatuses.forEach(function(s) { ptnStatusCounts[s.id] = 0; });
+            if (state.partnerFocus === 'contact') {
+                getPartnerContactItems().forEach(function(item) {
+                    if (ptnStatusCounts.hasOwnProperty(item.contact.status)) {
+                        ptnStatusCounts[item.contact.status]++;
+                    }
+                });
+            } else {
+                state.partners.forEach(function(p) {
+                    if (ptnStatusCounts.hasOwnProperty(p.status)) {
+                        ptnStatusCounts[p.status]++;
+                    }
+                });
+            }
             var ptnSummaryHtml = '';
-            state.partnerStatuses.forEach(function(s) {
+            partnerStatuses.forEach(function(s) {
                 ptnSummaryHtml += '<div class="summary-stat" style="border-left: 3px solid ' + s.color + '">' +
                     '<div class="number">' + ptnStatusCounts[s.id] + '</div>' +
                     '<div class="label">' + s.name + '</div>' +
@@ -1672,10 +1780,7 @@
             }
 
             if (regionId === 'all') {
-                document.getElementById('businesses-title').textContent = 'Businesses — All Regions';
-                document.getElementById('businesses-board-title').textContent = 'Businesses — All Regions';
-                document.getElementById('partners-title').textContent = 'Partners — All Regions';
-                document.getElementById('partners-board-title').textContent = 'Partners — All Regions';
+                updateViewTitles();
 
                 var loadJobs = [];
                 state.regions.forEach(function(r) {
@@ -1719,10 +1824,7 @@
             if (!region) {
                 return;
             }
-            document.getElementById('businesses-title').textContent = 'Businesses — ' + region.name;
-            document.getElementById('businesses-board-title').textContent = 'Businesses — ' + region.name;
-            document.getElementById('partners-title').textContent = 'Partners — ' + region.name;
-            document.getElementById('partners-board-title').textContent = 'Partners — ' + region.name;
+            updateViewTitles();
             
             var cached = state.loadedRegions.get(regionId);
             if (cached) {
@@ -1773,21 +1875,9 @@
             updateSummaryStats();
             
             if (state.activeTab === 'businesses') {
-                if (state.businessViewMode === 'board') {
-                    renderBusinessesBoardToolbar();
-                    renderBusinessesBoard();
-                } else {
-                    renderBusinessesToolbar();
-                    applyBusinessFilters();
-                }
+                renderBusinessesActiveView();
             } else if (state.activeTab === 'partners') {
-                if (state.partnerViewMode === 'board') {
-                    renderPartnersBoardToolbar();
-                    renderPartnersBoard();
-                } else {
-                    renderPartnersToolbar();
-                    applyPartnerFilters();
-                }
+                renderPartnersActiveView();
             }
             
             // Update tabs UI
@@ -1825,28 +1915,51 @@
             document.getElementById('summary-businesses').style.display = tab === 'businesses' ? 'flex' : 'none';
             document.getElementById('summary-partners').style.display = tab === 'partners' ? 'flex' : 'none';
             updateViewDisplay();
+            updateViewTitles();
             renderRegions();
             if (tab === 'businesses') {
-                renderBusinessesToolbar();
-                applyBusinessFilters();
+                renderBusinessesActiveView();
             } else if (tab === 'partners') {
-                renderPartnersToolbar();
-                applyPartnerFilters();
+                renderPartnersActiveView();
             }
             if (!skipSync) syncToUrl();
         }
         
+        function setBusinessFocus(focus) {
+            state.businessFocus = focus;
+            state.selectedBusiness = null;
+            state.selectedContact = null;
+            updateViewTitles();
+            updateViewDisplay();
+            updateSummaryStats();
+            renderBusinessesActiveView();
+            syncToUrl();
+        }
+
         function setBusinessViewMode(mode) {
             state.businessViewMode = mode;
             updateViewDisplay();
-            if (mode === 'list') {
-                renderBusinessesToolbar();
-                applyBusinessFilters();
-            } else {
+            renderBusinessesActiveView();
+            syncToUrl();
+        }
+
+        function renderBusinessesActiveView() {
+            if (state.businessFocus === 'contact') {
+                renderBusinessContactsToolbar();
+                if (state.businessViewMode === 'board') {
+                    renderBusinessContactsBoard();
+                } else {
+                    applyBusinessContactFilters();
+                }
+                return;
+            }
+            if (state.businessViewMode === 'board') {
                 renderBusinessesBoardToolbar();
                 renderBusinessesBoard();
+            } else {
+                renderBusinessesToolbar();
+                applyBusinessFilters();
             }
-            syncToUrl();
         }
         
         function updateViewDisplay() {
@@ -2026,6 +2139,10 @@
                 '<button class="view-toggle-btn' + (state.businessViewMode === 'list' ? ' active' : '') + '" onclick="setBusinessViewMode(\'list\')">☰ List</button>' +
                 '<button class="view-toggle-btn' + (state.businessViewMode === 'board' ? ' active' : '') + '" onclick="setBusinessViewMode(\'board\')">▤ Board</button>' +
                 '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'business' ? ' active' : '') + '" onclick="setBusinessFocus(\'business\')">Businesses</button>' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'contact' ? ' active' : '') + '" onclick="setBusinessFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
                 '<input type="text" class="search-input" placeholder="Search businesses..." value="' + state.businessSearchTerm + '" oninput="handleBusinessSearch(this.value)">' +
                 '<span class="filter-label">Status:</span><select class="filter-select" onchange="setBusinessStatusFilter(this.value)"><option value="all">All</option>';
             statuses.forEach(function(s) {
@@ -2109,9 +2226,231 @@
                 '<button class="view-toggle-btn' + (state.businessViewMode === 'list' ? ' active' : '') + '" onclick="setBusinessViewMode(\'list\')">☰ List</button>' +
                 '<button class="view-toggle-btn' + (state.businessViewMode === 'board' ? ' active' : '') + '" onclick="setBusinessViewMode(\'board\')">▤ Board</button>' +
                 '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'business' ? ' active' : '') + '" onclick="setBusinessFocus(\'business\')">Businesses</button>' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'contact' ? ' active' : '') + '" onclick="setBusinessFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
                 '<input type="text" class="search-input" placeholder="Search businesses..." value="' + state.businessSearchTerm + '" oninput="handleBusinessBoardSearch(this.value)">' +
                 '</div><span class="count-label">' + state.businesses.length + ' businesses</span></div>';
             
+            container.innerHTML = html;
+        }
+
+        var businessContactSearchTimeout;
+        function handleBusinessContactSearch(value) {
+            clearTimeout(businessContactSearchTimeout);
+            businessContactSearchTimeout = setTimeout(function() {
+                state.businessContactSearchTerm = value.toLowerCase();
+                state.businessContactPage = 0;
+                if (state.businessViewMode === 'board') {
+                    renderBusinessContactsBoard();
+                } else {
+                    applyBusinessContactFilters();
+                }
+                syncToUrl(true);
+            }, 150);
+        }
+
+        function setBusinessContactStatusFilter(status) {
+            state.businessContactStatusFilter = status;
+            state.businessContactPage = 0;
+            applyBusinessContactFilters();
+            syncToUrl();
+        }
+
+        function setBusinessContactSort(sort) {
+            state.businessContactSortBy = sort;
+            state.businessContactPage = 0;
+            applyBusinessContactFilters();
+            syncToUrl();
+        }
+
+        function setBusinessContactPageSize(size) {
+            state.businessContactPageSize = parseInt(size);
+            state.businessContactPage = 0;
+            renderBusinessContactsTable();
+            syncToUrl();
+        }
+
+        function goToBusinessContactPage(page) {
+            var maxPage = Math.ceil(state.filteredBusinessContacts.length / state.businessContactPageSize) - 1;
+            state.businessContactPage = Math.max(0, Math.min(page, Math.max(0, maxPage)));
+            renderBusinessContactsTable();
+            syncToUrl();
+        }
+
+        function renderBusinessContactsToolbar() {
+            var containerId = state.businessViewMode === 'board' ? 'businesses-board-toolbar' : 'businesses-toolbar';
+            var container = document.getElementById(containerId);
+            var items = getBusinessContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            var statuses = state.contactStatuses.length > 0 ? state.contactStatuses : (function() {
+                var set = {};
+                items.forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+
+            var html = '<div class="toolbar"><div class="filter-row">' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.businessViewMode === 'list' ? ' active' : '') + '" onclick="setBusinessViewMode(\'list\')">☰ List</button>' +
+                '<button class="view-toggle-btn' + (state.businessViewMode === 'board' ? ' active' : '') + '" onclick="setBusinessViewMode(\'board\')">▤ Board</button>' +
+                '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'business' ? ' active' : '') + '" onclick="setBusinessFocus(\'business\')">Businesses</button>' +
+                '<button class="view-toggle-btn' + (state.businessFocus === 'contact' ? ' active' : '') + '" onclick="setBusinessFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
+                '<input type="text" class="search-input" placeholder="Search contacts..." value="' + state.businessContactSearchTerm + '" oninput="handleBusinessContactSearch(this.value)">' +
+                '<span class="filter-label">Status:</span><select class="filter-select" onchange="setBusinessContactStatusFilter(this.value)"><option value="all">All</option>';
+            statuses.forEach(function(s) {
+                html += '<option value="' + s.id + '"' + (state.businessContactStatusFilter === s.id ? ' selected' : '') + '>' + s.name + '</option>';
+            });
+            html += '</select>' +
+                '<span class="filter-label">Sort:</span><select class="filter-select" onchange="setBusinessContactSort(this.value)">' +
+                '<option value="default">Default</option>' +
+                '<option value="name"' + (state.businessContactSortBy === 'name' ? ' selected' : '') + '>Name</option>' +
+                '<option value="business"' + (state.businessContactSortBy === 'business' ? ' selected' : '') + '>Business</option>' +
+                '<option value="status"' + (state.businessContactSortBy === 'status' ? ' selected' : '') + '>Status</option>' +
+                '</select></div><span class="count-label">' + items.length + ' contacts</span></div>';
+            container.innerHTML = html;
+        }
+
+        function applyBusinessContactFilters() {
+            var filtered = getBusinessContactItems();
+
+            if (state.businessContactSearchTerm) {
+                filtered = filtered.filter(function(item) {
+                    var c = item.contact;
+                    var b = item.business;
+                    return (c.name && c.name.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (c.role && c.role.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (b && b.name && b.name.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (c.research_notes && c.research_notes.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (c.notes && c.notes.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1);
+                });
+            }
+
+            if (state.businessContactStatusFilter !== 'all') {
+                filtered = filtered.filter(function(item) { return item.contact.status === state.businessContactStatusFilter; });
+            }
+
+            if (state.businessContactSortBy === 'name') {
+                filtered.sort(function(a, b) { return (a.contact.name || '').localeCompare(b.contact.name || ''); });
+            } else if (state.businessContactSortBy === 'business') {
+                filtered.sort(function(a, b) { return ((a.business && a.business.name) || '').localeCompare((b.business && b.business.name) || ''); });
+            } else if (state.businessContactSortBy === 'status') {
+                var order = (state.contactStatuses.length > 0 ? state.contactStatuses : []).map(function(s) { return s.id; });
+                filtered.sort(function(a, b) {
+                    var ai = order.indexOf(a.contact.status);
+                    var bi = order.indexOf(b.contact.status);
+                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                });
+            }
+
+            state.filteredBusinessContacts = filtered;
+            renderBusinessContactsTable();
+        }
+
+        function renderBusinessContactsTable() {
+            var container = document.getElementById('businesses-table');
+            var items = getBusinessContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '<div class="empty-state">No business contacts yet.</div>';
+                return;
+            }
+
+            var start = state.businessContactPage * state.businessContactPageSize;
+            var end = start + state.businessContactPageSize;
+            var page = state.filteredBusinessContacts.slice(start, end);
+            var totalPages = Math.ceil(state.filteredBusinessContacts.length / state.businessContactPageSize);
+            var html = '<table><thead><tr><th>Name</th><th>Role</th><th>Business</th><th>Email</th><th>LinkedIn</th><th>Status</th></tr></thead><tbody>';
+            page.forEach(function(item) {
+                var c = item.contact;
+                var b = item.business;
+                html += '<tr class="clickable" onclick="openContactDetail(\'' + c.id + '\')">' +
+                    '<td><strong>' + c.name + '</strong></td>' +
+                    '<td>' + (c.role || '—') + '</td>' +
+                    '<td>' + (b ? b.name : '—') + '</td>' +
+                    '<td>' + (c.email || '—') + '</td>' +
+                    '<td>' + (c.linkedin ? '<a class="link" href="https://' + c.linkedin + '" target="_blank" onclick="event.stopPropagation()">Profile</a>' : '—') + '</td>' +
+                    '<td><span class="badge" style="' + getStatusStyle(c.status, 'contact') + '">' + getStatusName(c.status, 'contact') + '</span></td>' +
+                '</tr>';
+            });
+            html += '</tbody></table><div class="pagination">' +
+                '<button class="btn" onclick="goToBusinessContactPage(0)"' + (state.businessContactPage === 0 ? ' disabled' : '') + '>«</button>' +
+                '<button class="btn" onclick="goToBusinessContactPage(' + (state.businessContactPage - 1) + ')"' + (state.businessContactPage === 0 ? ' disabled' : '') + '>‹</button>' +
+                '<span class="page-info">Page ' + (state.businessContactPage + 1) + ' of ' + Math.max(1, totalPages) + '</span>' +
+                '<button class="btn" onclick="goToBusinessContactPage(' + (state.businessContactPage + 1) + ')"' + (state.businessContactPage >= totalPages - 1 ? ' disabled' : '') + '>›</button>' +
+                '<button class="btn" onclick="goToBusinessContactPage(' + (totalPages - 1) + ')"' + (state.businessContactPage >= totalPages - 1 ? ' disabled' : '') + '>»</button>' +
+                '<select class="page-size-select" onchange="setBusinessContactPageSize(this.value)">' +
+                '<option value="25"' + (state.businessContactPageSize === 25 ? ' selected' : '') + '>25</option>' +
+                '<option value="50"' + (state.businessContactPageSize === 50 ? ' selected' : '') + '>50</option>' +
+                '<option value="100"' + (state.businessContactPageSize === 100 ? ' selected' : '') + '>100</option>' +
+                '<option value="250"' + (state.businessContactPageSize === 250 ? ' selected' : '') + '>250</option>' +
+                '</select></div>';
+            container.innerHTML = html;
+        }
+
+        function renderBusinessContactsBoard() {
+            var container = document.getElementById('businesses-board');
+            var items = getBusinessContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '<div class="board-empty">No business contacts yet.</div>';
+                return;
+            }
+
+            var statuses = state.contactStatuses.length > 0 ? state.contactStatuses : (function() {
+                var set = {};
+                items.forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+
+            var filtered = items;
+            if (state.businessContactSearchTerm) {
+                filtered = filtered.filter(function(item) {
+                    var c = item.contact;
+                    var b = item.business;
+                    return (c.name && c.name.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (c.role && c.role.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1) ||
+                        (b && b.name && b.name.toLowerCase().indexOf(state.businessContactSearchTerm) !== -1);
+                });
+            }
+
+            var grouped = {};
+            statuses.forEach(function(s) { grouped[s.id] = []; });
+            filtered.forEach(function(item) {
+                var key = item.contact.status || 'identified';
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(item);
+            });
+
+            var html = '';
+            statuses.forEach(function(s) {
+                var group = grouped[s.id] || [];
+                html += '<div class="board-column"><div class="board-column-header">' +
+                    '<span class="board-column-title" style="' + getStatusStyle(s.id, 'contact') + '; background: transparent;">' + s.name + '</span>' +
+                    '<span class="board-column-count">' + group.length + '</span>' +
+                    '</div><div class="board-column-body">';
+                if (group.length === 0) {
+                    html += '<div class="board-empty">No items</div>';
+                } else {
+                    group.forEach(function(item) {
+                        var c = item.contact;
+                        var b = item.business;
+                        html += '<div class="board-card" onclick="openContactDetail(\'' + c.id + '\')">' +
+                            '<div class="board-card-title">' + c.name + '</div>' +
+                            '<div class="board-card-subtitle">' + (c.role || 'Contact') + '</div>' +
+                            '<div class="board-card-meta">' +
+                            '<span>🏢 ' + (b ? b.name : '—') + '</span>' +
+                            (c.email ? '<span>✉ ' + c.email + '</span>' : '') +
+                            '</div></div>';
+                    });
+                }
+                html += '</div></div>';
+            });
             container.innerHTML = html;
         }
         
@@ -2293,11 +2632,13 @@
             
             var contact = state.contacts.find(function(c) { return c.id === contactId; });
             var business = state.businesses.find(function(b) { return b.id === (contact.business_id || contact.target_id); });
+            var partner = state.partners.find(function(p) { return p.id === contact.partner_id || (business && business.partner_id === p.id); });
+            var contactStatusType = state.activeTab === 'partners' ? 'partner_contact' : 'contact';
             
             var html = '<div class="detail-header"><div>' +
                 '<h2 class="detail-title">' + contact.name + '</h2>' +
                 '<div class="detail-subtitle">' + contact.role + '</div>' +
-                '<div class="detail-meta"><span class="badge" style="' + getStatusStyle(contact.status, 'contact') + '">' + getStatusName(contact.status, 'contact') + '</span></div>' +
+                '<div class="detail-meta"><span class="badge" style="' + getStatusStyle(contact.status, contactStatusType) + '">' + getStatusName(contact.status, contactStatusType) + '</span></div>' +
                 '</div></div>' +
                 '<div class="detail-section"><h3>Contact Info</h3><div class="related-item-links" style="margin-bottom: 12px;">' +
                 (contact.email ? '<a class="chip-link" href="mailto:' + contact.email + '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>' + contact.email + '</a>' : '') +
@@ -2316,6 +2657,17 @@
                     '<div class="related-item-subtitle">' + business.domain + '</div>' +
                     '</div><span class="badge" style="' + getStatusStyle(business.status) + '">' + getStatusName(business.status) + '</span></div>' +
                     (business.description ? '<div class="related-item-notes">' + business.description + '</div>' : '') +
+                    '</div></div></div>';
+            }
+
+            if (partner) {
+                html += '<div class="detail-section"><h3>Partner</h3><div class="related-list">' +
+                    '<div class="related-item" onclick="jumpToPartnerDetail(\'' + partner.id + '\')">' +
+                    '<div class="related-item-header"><div>' +
+                    '<div class="related-item-name">' + partner.name + '</div>' +
+                    '<div class="related-item-subtitle">' + (partner.type || '') + '</div>' +
+                    '</div><span class="badge" style="' + getStatusStyle(partner.status, 'partner') + '">' + getStatusName(partner.status, 'partner') + '</span></div>' +
+                    (partner.description ? '<div class="related-item-notes">' + partner.description + '</div>' : '') +
                     '</div></div></div>';
             }
             
@@ -2380,10 +2732,7 @@
             
             updateViewDisplay();
             syncToUrl();
-            if (state.businessViewMode === 'board') {
-                renderBusinessesBoardToolbar();
-                renderBusinessesBoard();
-            }
+            renderBusinessesActiveView();
             // Restore scroll position
             setTimeout(function() { window.scrollTo(0, state.businessScrollTop); }, 0);
         }
@@ -2427,18 +2776,42 @@
         // ====================================================================
         // PARTNERS - View Mode, Filtering, Rendering
         // ====================================================================
+
+        function setPartnerFocus(focus) {
+            state.partnerFocus = focus;
+            state.selectedPartner = null;
+            state.selectedContact = null;
+            updateViewTitles();
+            updateViewDisplay();
+            updateSummaryStats();
+            renderPartnersActiveView();
+            syncToUrl();
+        }
         
         function setPartnerViewMode(mode) {
             state.partnerViewMode = mode;
             updateViewDisplay();
-            if (mode === 'list') {
-                renderPartnersToolbar();
-                applyPartnerFilters();
-            } else {
+            renderPartnersActiveView();
+            syncToUrl();
+        }
+
+        function renderPartnersActiveView() {
+            if (state.partnerFocus === 'contact') {
+                renderPartnerContactsToolbar();
+                if (state.partnerViewMode === 'board') {
+                    renderPartnerContactsBoard();
+                } else {
+                    applyPartnerContactFilters();
+                }
+                return;
+            }
+            if (state.partnerViewMode === 'board') {
                 renderPartnersBoardToolbar();
                 renderPartnersBoard();
+            } else {
+                renderPartnersToolbar();
+                applyPartnerFilters();
             }
-            syncToUrl();
         }
 
         var partnerSearchTimeout;
@@ -2563,6 +2936,10 @@
                 '<button class="view-toggle-btn' + (state.partnerViewMode === 'list' ? ' active' : '') + '" onclick="setPartnerViewMode(\'list\')">☰ List</button>' +
                 '<button class="view-toggle-btn' + (state.partnerViewMode === 'board' ? ' active' : '') + '" onclick="setPartnerViewMode(\'board\')">▤ Board</button>' +
                 '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'partner' ? ' active' : '') + '" onclick="setPartnerFocus(\'partner\')">Partners</button>' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'contact' ? ' active' : '') + '" onclick="setPartnerFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
                 '<input type="text" class="search-input" placeholder="Search partners..." value="' + state.partnerSearchTerm + '" oninput="handlePartnerSearch(this.value)">' +
                 '<span class="filter-label">Status:</span><select class="filter-select" onchange="setPartnerStatusFilter(this.value)"><option value="all">All</option>';
             statuses.forEach(function(s) {
@@ -2659,9 +3036,230 @@
                 '<button class="view-toggle-btn' + (state.partnerViewMode === 'list' ? ' active' : '') + '" onclick="setPartnerViewMode(\'list\')">☰ List</button>' +
                 '<button class="view-toggle-btn' + (state.partnerViewMode === 'board' ? ' active' : '') + '" onclick="setPartnerViewMode(\'board\')">▤ Board</button>' +
                 '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'partner' ? ' active' : '') + '" onclick="setPartnerFocus(\'partner\')">Partners</button>' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'contact' ? ' active' : '') + '" onclick="setPartnerFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
                 '<input type="text" class="search-input" placeholder="Search partners..." value="' + state.partnerSearchTerm + '" oninput="handlePartnerBoardSearch(this.value)">' +
                 '</div><span class="count-label">' + state.partners.length + ' partners</span></div>';
             
+            container.innerHTML = html;
+        }
+
+        var partnerContactSearchTimeout;
+        function handlePartnerContactSearch(value) {
+            clearTimeout(partnerContactSearchTimeout);
+            partnerContactSearchTimeout = setTimeout(function() {
+                state.partnerContactSearchTerm = value.toLowerCase();
+                state.partnerContactPage = 0;
+                if (state.partnerViewMode === 'board') {
+                    renderPartnerContactsBoard();
+                } else {
+                    applyPartnerContactFilters();
+                }
+                syncToUrl(true);
+            }, 150);
+        }
+
+        function setPartnerContactStatusFilter(status) {
+            state.partnerContactStatusFilter = status;
+            state.partnerContactPage = 0;
+            applyPartnerContactFilters();
+            syncToUrl();
+        }
+
+        function setPartnerContactSort(sort) {
+            state.partnerContactSortBy = sort;
+            state.partnerContactPage = 0;
+            applyPartnerContactFilters();
+            syncToUrl();
+        }
+
+        function setPartnerContactPageSize(size) {
+            state.partnerContactPageSize = parseInt(size);
+            state.partnerContactPage = 0;
+            renderPartnerContactsTable();
+            syncToUrl();
+        }
+
+        function goToPartnerContactPage(page) {
+            var maxPage = Math.ceil(state.filteredPartnerContacts.length / state.partnerContactPageSize) - 1;
+            state.partnerContactPage = Math.max(0, Math.min(page, Math.max(0, maxPage)));
+            renderPartnerContactsTable();
+            syncToUrl();
+        }
+
+        function renderPartnerContactsToolbar() {
+            var containerId = state.partnerViewMode === 'board' ? 'partners-board-toolbar' : 'partners-toolbar';
+            var container = document.getElementById(containerId);
+            var items = getPartnerContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            var statuses = state.partnerContactStatuses.length > 0 ? state.partnerContactStatuses : (function() {
+                var set = {};
+                items.forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+
+            var html = '<div class="toolbar"><div class="filter-row">' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'list' ? ' active' : '') + '" onclick="setPartnerViewMode(\'list\')">☰ List</button>' +
+                '<button class="view-toggle-btn' + (state.partnerViewMode === 'board' ? ' active' : '') + '" onclick="setPartnerViewMode(\'board\')">▤ Board</button>' +
+                '</div>' +
+                '<div class="view-toggle">' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'partner' ? ' active' : '') + '" onclick="setPartnerFocus(\'partner\')">Partners</button>' +
+                '<button class="view-toggle-btn' + (state.partnerFocus === 'contact' ? ' active' : '') + '" onclick="setPartnerFocus(\'contact\')">Contacts</button>' +
+                '</div>' +
+                '<input type="text" class="search-input" placeholder="Search partner contacts..." value="' + state.partnerContactSearchTerm + '" oninput="handlePartnerContactSearch(this.value)">' +
+                '<span class="filter-label">Status:</span><select class="filter-select" onchange="setPartnerContactStatusFilter(this.value)"><option value="all">All</option>';
+            statuses.forEach(function(s) {
+                html += '<option value="' + s.id + '"' + (state.partnerContactStatusFilter === s.id ? ' selected' : '') + '>' + s.name + '</option>';
+            });
+            html += '</select>' +
+                '<span class="filter-label">Sort:</span><select class="filter-select" onchange="setPartnerContactSort(this.value)">' +
+                '<option value="default">Default</option>' +
+                '<option value="name"' + (state.partnerContactSortBy === 'name' ? ' selected' : '') + '>Name</option>' +
+                '<option value="partner"' + (state.partnerContactSortBy === 'partner' ? ' selected' : '') + '>Partner</option>' +
+                '<option value="status"' + (state.partnerContactSortBy === 'status' ? ' selected' : '') + '>Status</option>' +
+                '</select></div><span class="count-label">' + items.length + ' contacts</span></div>';
+            container.innerHTML = html;
+        }
+
+        function applyPartnerContactFilters() {
+            var filtered = getPartnerContactItems();
+
+            if (state.partnerContactSearchTerm) {
+                filtered = filtered.filter(function(item) {
+                    var c = item.contact;
+                    var p = item.partner;
+                    var b = item.business;
+                    return (c.name && c.name.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (c.role && c.role.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (p && p.name && p.name.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (b && b.name && b.name.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (c.research_notes && c.research_notes.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (c.notes && c.notes.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1);
+                });
+            }
+
+            if (state.partnerContactStatusFilter !== 'all') {
+                filtered = filtered.filter(function(item) { return item.contact.status === state.partnerContactStatusFilter; });
+            }
+
+            if (state.partnerContactSortBy === 'name') {
+                filtered.sort(function(a, b) { return (a.contact.name || '').localeCompare(b.contact.name || ''); });
+            } else if (state.partnerContactSortBy === 'partner') {
+                filtered.sort(function(a, b) { return ((a.partner && a.partner.name) || '').localeCompare((b.partner && b.partner.name) || ''); });
+            } else if (state.partnerContactSortBy === 'status') {
+                var order = (state.partnerContactStatuses.length > 0 ? state.partnerContactStatuses : []).map(function(s) { return s.id; });
+                filtered.sort(function(a, b) {
+                    var ai = order.indexOf(a.contact.status);
+                    var bi = order.indexOf(b.contact.status);
+                    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                });
+            }
+
+            state.filteredPartnerContacts = filtered;
+            renderPartnerContactsTable();
+        }
+
+        function renderPartnerContactsTable() {
+            var container = document.getElementById('partners-table');
+            var items = getPartnerContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '<div class="empty-state">No partner contacts yet.</div>';
+                return;
+            }
+
+            var start = state.partnerContactPage * state.partnerContactPageSize;
+            var end = start + state.partnerContactPageSize;
+            var page = state.filteredPartnerContacts.slice(start, end);
+            var totalPages = Math.ceil(state.filteredPartnerContacts.length / state.partnerContactPageSize);
+            var html = '<table><thead><tr><th>Name</th><th>Role</th><th>Partner</th><th>Business</th><th>Email</th><th>Status</th></tr></thead><tbody>';
+            page.forEach(function(item) {
+                var c = item.contact;
+                html += '<tr class="clickable" onclick="openContactDetail(\'' + c.id + '\')">' +
+                    '<td><strong>' + c.name + '</strong></td>' +
+                    '<td>' + (c.role || '—') + '</td>' +
+                    '<td>' + (item.partner ? item.partner.name : '—') + '</td>' +
+                    '<td>' + (item.business ? item.business.name : '—') + '</td>' +
+                    '<td>' + (c.email || '—') + '</td>' +
+                    '<td><span class="badge" style="' + getStatusStyle(c.status, 'partner_contact') + '">' + getStatusName(c.status, 'partner_contact') + '</span></td>' +
+                '</tr>';
+            });
+            html += '</tbody></table><div class="pagination">' +
+                '<button class="btn" onclick="goToPartnerContactPage(0)"' + (state.partnerContactPage === 0 ? ' disabled' : '') + '>«</button>' +
+                '<button class="btn" onclick="goToPartnerContactPage(' + (state.partnerContactPage - 1) + ')"' + (state.partnerContactPage === 0 ? ' disabled' : '') + '>‹</button>' +
+                '<span class="page-info">Page ' + (state.partnerContactPage + 1) + ' of ' + Math.max(1, totalPages) + '</span>' +
+                '<button class="btn" onclick="goToPartnerContactPage(' + (state.partnerContactPage + 1) + ')"' + (state.partnerContactPage >= totalPages - 1 ? ' disabled' : '') + '>›</button>' +
+                '<button class="btn" onclick="goToPartnerContactPage(' + (totalPages - 1) + ')"' + (state.partnerContactPage >= totalPages - 1 ? ' disabled' : '') + '>»</button>' +
+                '<select class="page-size-select" onchange="setPartnerContactPageSize(this.value)">' +
+                '<option value="25"' + (state.partnerContactPageSize === 25 ? ' selected' : '') + '>25</option>' +
+                '<option value="50"' + (state.partnerContactPageSize === 50 ? ' selected' : '') + '>50</option>' +
+                '<option value="100"' + (state.partnerContactPageSize === 100 ? ' selected' : '') + '>100</option>' +
+                '<option value="250"' + (state.partnerContactPageSize === 250 ? ' selected' : '') + '>250</option>' +
+                '</select></div>';
+            container.innerHTML = html;
+        }
+
+        function renderPartnerContactsBoard() {
+            var container = document.getElementById('partners-board');
+            var items = getPartnerContactItems();
+            if (items.length === 0) {
+                container.innerHTML = '<div class="board-empty">No partner contacts yet.</div>';
+                return;
+            }
+
+            var statuses = state.partnerContactStatuses.length > 0 ? state.partnerContactStatuses : (function() {
+                var set = {};
+                items.forEach(function(item) { if (item.contact.status) set[item.contact.status] = true; });
+                return Object.keys(set).map(function(s) { return { id: s, name: s }; });
+            })();
+
+            var filtered = items;
+            if (state.partnerContactSearchTerm) {
+                filtered = filtered.filter(function(item) {
+                    var c = item.contact;
+                    return (c.name && c.name.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (c.role && c.role.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1) ||
+                        (item.partner && item.partner.name && item.partner.name.toLowerCase().indexOf(state.partnerContactSearchTerm) !== -1);
+                });
+            }
+
+            var grouped = {};
+            statuses.forEach(function(s) { grouped[s.id] = []; });
+            filtered.forEach(function(item) {
+                var key = item.contact.status || 'identified';
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(item);
+            });
+
+            var html = '';
+            statuses.forEach(function(s) {
+                var group = grouped[s.id] || [];
+                html += '<div class="board-column"><div class="board-column-header">' +
+                    '<span class="board-column-title" style="' + getStatusStyle(s.id, 'partner_contact') + '; background: transparent;">' + s.name + '</span>' +
+                    '<span class="board-column-count">' + group.length + '</span>' +
+                    '</div><div class="board-column-body">';
+                if (group.length === 0) {
+                    html += '<div class="board-empty">No items</div>';
+                } else {
+                    group.forEach(function(item) {
+                        var c = item.contact;
+                        html += '<div class="board-card" onclick="openContactDetail(\'' + c.id + '\')">' +
+                            '<div class="board-card-title">' + c.name + '</div>' +
+                            '<div class="board-card-subtitle">' + (c.role || 'Contact') + '</div>' +
+                            '<div class="board-card-meta">' +
+                            '<span>🤝 ' + (item.partner ? item.partner.name : '—') + '</span>' +
+                            (item.business ? '<span>🏢 ' + item.business.name + '</span>' : '') +
+                            '</div></div>';
+                    });
+                }
+                html += '</div></div>';
+            });
             container.innerHTML = html;
         }
         
@@ -2859,10 +3457,7 @@
             state.selectedPartner = null;
             updateViewDisplay();
             syncToUrl();
-            if (state.partnerViewMode === 'board') {
-                renderPartnersBoardToolbar();
-                renderPartnersBoard();
-            }
+            renderPartnersActiveView();
             setTimeout(function() { window.scrollTo(0, state.partnerScrollTop); }, 0);
         }
 
